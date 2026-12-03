@@ -1,11 +1,11 @@
 """Read-only checks on an explicitly selected, previously authorized R0 target."""
 
 import argparse
+import ipaddress
 import json
 import re
 import subprocess
-from urllib.error import HTTPError
-from urllib.request import urlopen
+from email.parser import Parser
 
 from render import DNS, NAMESPACE
 
@@ -49,15 +49,29 @@ def bound_volumes(context, namespace):
     return volumes
 
 
-def http_status(url):
-    try:
-        with urlopen(url, timeout=10) as response:
-            require(response.geturl() == url, "unexpected-redirect")
-            return response.status
-    except HTTPError as exc:
-        require(exc.geturl() == url, "unexpected-redirect")
-        exc.close()
-        return exc.code
+def https_probe(host, path, public_ip):
+    command = ["curl", "--silent", "--show-error", "--proto", "=https", "--max-time", "10"]
+    if public_ip:
+        command.extend(("--resolve", f"{host}:443:{public_ip}"))
+    response = subprocess.run(
+        [
+            *command,
+            "--dump-header",
+            "-",
+            "--output",
+            "/dev/null",
+            "--write-out",
+            "%{http_code}",
+            f"https://{host}{path}",
+        ],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    require(response.returncode == 0, f"https-transport-{path}")
+    headers, status = response.stdout.strip().rsplit("\n\n", 1)
+    http_block = headers.rsplit("\n\n", 1)[-1]
+    return int(status), Parser().parsestr(http_block.split("\n", 1)[1])
 
 
 def main():
@@ -65,6 +79,11 @@ def main():
     parser.add_argument("--context", required=True, help="Approved kubectl context")
     parser.add_argument("--clinical-namespace", default="bmycure4mm")
     parser.add_argument("--host", required=True, help="Authorized pilot hostname")
+    parser.add_argument(
+        "--public-ip",
+        type=ipaddress.IPv4Address,
+        help="Use an authoritative IPv4 answer during local DNS propagation.",
+    )
     parser.add_argument("--tunnel", action="store_true", help="Verify the dedicated Clusterlab HTTPS edge.")
     parser.add_argument("--source-sha", required=True)
     parser.add_argument("--app-digest", required=True, help="Verified application manifest digest")
@@ -130,21 +149,20 @@ def main():
             and args.host in {host for tls in ingress["spec"]["tls"] for host in tls["hosts"]},
             "ingress-host",
         )
-    origin = f"https://{args.host}"
-    require(http_status(origin + "/healthz/") == 200, "https-health")
+    require(https_probe(args.host, "/healthz/", args.public_ip)[0] == 200, "https-health")
     for path in ("/patients/", "/api/patients/", "/research/", "/media/", "/api/design-report/"):
-        require(http_status(origin + path) == 404, f"anonymous-denial-{path}")
-    with urlopen(origin + "/accounts/login/", timeout=10) as response:
-        require(response.status == 200 and response.geturl() == origin + "/accounts/login/", "https-login")
-        require(bool(response.headers.get("Strict-Transport-Security")), "hsts")
-        require(bool(response.headers.get("Content-Security-Policy")), "csp")
-        require(
-            any(
-                cookie.startswith("csrftoken=") and "; Secure" in cookie
-                for cookie in response.headers.get_all("Set-Cookie", [])
-            ),
-            "secure-csrf-cookie",
-        )
+        require(https_probe(args.host, path, args.public_ip)[0] == 404, f"anonymous-denial-{path}")
+    status, headers = https_probe(args.host, "/accounts/login/", args.public_ip)
+    require(status == 200, "https-login")
+    require(bool(headers.get("Strict-Transport-Security")), "hsts")
+    require(bool(headers.get("Content-Security-Policy")), "csp")
+    require(
+        any(
+            cookie.startswith("csrftoken=") and "; Secure" in cookie
+            for cookie in headers.get_all("Set-Cookie", [])
+        ),
+        "secure-csrf-cookie",
+    )
     print(f"R0_TARGET_READ_ONLY=PASS source={args.source_sha} image={args.app_digest}")
 
 

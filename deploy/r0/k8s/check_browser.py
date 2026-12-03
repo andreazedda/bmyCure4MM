@@ -263,11 +263,6 @@ def main():
         action="store_true",
         help="Recover the private synthetic owner after a failed fixture run.",
     )
-    parser.add_argument(
-        "--recover-fixture-participant",
-        action="store_true",
-        help="Reset the password of the latest active synthetic probe participant.",
-    )
     args = parser.parse_args()
     if bool(args.private_port) != bool(args.origin_spki):
         parser.error("The private forward requires the R0 certificate SPKI.")
@@ -288,21 +283,9 @@ def main():
             private_lifecycle(browser, args)
         else:
             page = browser.new_context().new_page()
-            if args.recover_fixture_participant:
-                email = pilot_python(
-                    "from accounts.models import AccessProfile\n"
-                    "from accounts.services import issue_capability\n"
-                    "assert AccessPolicy.objects.values_list('requests_open', 'activations_open').get() == (False, False)\n"
-                    "profile = AccessProfile.objects.filter(email__startswith='target-', email__endswith='@example.test', access_state='ACTIVE', is_owner=False).latest('created_at')\n"
-                    "issue_capability(profile, 'reset')\nprint(profile.email)\n"
-                )
-                password = secrets.token_urlsafe(27)
-                set_password(page, mail_link(email, "/password/reset/confirm/"), password)
-                with os.fdopen(
-                    os.open(args.handoff, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w"
-                ) as stream:
-                    json.dump({"email": email, "password": password}, stream)
             creds = json.loads(args.handoff.read_text())
+            if not (creds["email"].startswith("target-") and creds["email"].endswith("@example.test")):
+                parser.error("The public probe requires a synthetic participant handoff.")
             login(page, creds["email"], creds["password"])
             links, timings = run_scenario(page, 25, horizon=365)
             artifacts(page, links, args.source)
