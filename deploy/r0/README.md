@@ -26,6 +26,10 @@ Compare the verified source SHA to the immutable image digest and the running in
 
 The bilingual research access guides are served by the application documentation viewer because they link to its local catalogue and registration routes. The static documentation build continues to publish the general model and governance references.
 
+For an automated reproduction on a clean Docker engine, install Chromium with the locked Playwright group and run `uv run --frozen --group screenshots sh scripts/check_r0_container.sh <full-git-sha>`. The verifier creates a randomly named Compose project and disposes of that project's fixture volume. It checks the source, running image, HTTP denials, timeout, exports and restore. Set `BMY_R0_WORK_ROOT` to an available scratch volume and `BMY_R0_PORT` to an unused loopback port if needed.
+
+The [target bundle](k8s/README.md) provides the offline Kubernetes, HTTPS, storage and recovery configuration for the authorized pilot.
+
 ## Pause research access
 
 Set `BMY_R0_PAUSE_RESEARCH=1` when recreating the local web service to deny scenario runs and downloads while leaving the catalogue, documentation and reviewer console available. Close admissions and activations separately in the existing reviewer controls. Record the reviewed image, UTC time, aggregate HTTP status and affected capability in incident evidence. Use the existing suspension or revocation controls for an affected fixture account. Keep the synthetic volume and logs for review. After verification, recreate web with the pause set to `0` and rerun the owner/foreign-owner tests before resuming the pilot.

@@ -19,7 +19,7 @@ services:
       ACCOUNT_TOKEN_ENCRYPTION_KEY: ${BMY_R0_MAIL_KEY:?Generate a fresh local Fernet key}
       BMY_R0_STATE_ROOT: /var/lib/bmy-r0
       BMY_R0_PAUSE_RESEARCH: ${BMY_R0_PAUSE_RESEARCH:-0}
-      PUBLIC_BASE_URL: http://127.0.0.1:8766
+      PUBLIC_BASE_URL: http://127.0.0.1:${BMY_R0_PORT:-8766}
       DEFAULT_FROM_EMAIL: research@example.test
       PLATFORM_OWNER_EMAIL: owner@example.test
       PLATFORM_OWNER_USERNAME: r0-synthetic-owner
@@ -27,7 +27,7 @@ services:
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
     ports:
-      - 127.0.0.1:8766:8001
+      - 127.0.0.1:${BMY_R0_PORT:-8766}:8001
     volumes:
       - synthetic-state:/var/lib/bmy-r0
     cap_drop: [ALL]

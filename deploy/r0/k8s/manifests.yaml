@@ -1,0 +1,294 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bmycure4mm-r0
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: r0-budget
+spec:
+  hard:
+    pods: "3"
+    persistentvolumeclaims: "2"
+    requests.storage: 8Gi
+    requests.cpu: "2"
+    limits.cpu: "3"
+    requests.memory: 2Gi
+    limits.memory: 4Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: r0-synthetic-state
+spec:
+  accessModes: [ReadWriteOncePod]
+  storageClassName: "@STORAGE_CLASS@"
+  resources:
+    requests:
+      storage: 4Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: r0-synthetic-backup
+spec:
+  accessModes: [ReadWriteOncePod]
+  storageClassName: "@BACKUP_STORAGE_CLASS@"
+  resources:
+    requests:
+      storage: 4Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: r0-deny-by-default
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: r0-ingress-and-mail
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bmycure4mm-r0
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "@INGRESS_NAMESPACE@"
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to:
+        - ipBlock:
+            cidr: "@SMTP_IPV4@/32"
+      ports: [{protocol: TCP, port: 587}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: r0
+  annotations:
+    bmycure.example/source-sha: "@SOURCE_SHA@"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bmycure4mm-r0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bmycure4mm-r0
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: initialize
+          image: "@APP_IMAGE@"
+          command:
+            - sh
+            - -ec
+            - |
+              test "$BMY_SOURCE_SHA" = "@SOURCE_SHA@"
+              python -m django verify_r0_state --allow-empty
+              python -m django migrate --noinput
+              python -m django ensure_learning_example
+              python -m django verify_r0_state
+              cp -R /app/staticfiles/. /r0-static/
+          env: &appEnv
+            - {name: DJANGO_SETTINGS_MODULE, value: mmportal.settings_r0}
+            - {name: BMY_R0_STATE_ROOT, value: /var/lib/bmy-r0}
+            - {name: PUBLIC_BASE_URL, value: "https://@HOST@"}
+            - {name: DJANGO_ALLOWED_HOSTS, value: "@HOST@"}
+            - {name: DJANGO_CSRF_TRUSTED_ORIGINS, value: "https://@HOST@"}
+            - {name: DJANGO_SECURE_PROXY_SSL_HEADER, value: "1"}
+            - {name: DJANGO_SECURE_SSL_REDIRECT, value: "1"}
+            - {name: DJANGO_SESSION_COOKIE_SECURE, value: "1"}
+            - {name: DJANGO_CSRF_COOKIE_SECURE, value: "1"}
+            - {name: DJANGO_SECURE_HSTS_SECONDS, value: "86400"}
+            - {name: BMY_R0_PAUSE_RESEARCH, value: "@RESEARCH_PAUSED@"}
+            - {name: OPENBLAS_NUM_THREADS, value: "1"}
+            - {name: OMP_NUM_THREADS, value: "1"}
+            - {name: MPLCONFIGDIR, value: /tmp/matplotlib}
+            - name: DJANGO_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: r0-app, key: django-secret-key}}
+            - name: ACCOUNT_TOKEN_ENCRYPTION_KEY
+              valueFrom: {secretKeyRef: {name: r0-app, key: account-token-encryption-key}}
+            - name: DEFAULT_FROM_EMAIL
+              valueFrom: {secretKeyRef: {name: r0-app, key: sender-email}}
+            - name: PLATFORM_OWNER_EMAIL
+              valueFrom: {secretKeyRef: {name: r0-app, key: owner-email}}
+            - {name: PLATFORM_OWNER_USERNAME, value: r0-platform-owner}
+            - {name: PLATFORM_OWNER_DISPLAY_NAME, value: R0 Platform Owner}
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: state, mountPath: /var/lib/bmy-r0}
+            - {name: static, mountPath: /r0-static}
+            - {name: app-tmp, mountPath: /tmp}
+      containers:
+        - name: web
+          image: "@APP_IMAGE@"
+          command:
+            - gunicorn
+            - --bind
+            - 127.0.0.1:8001
+            - --workers
+            - "1"
+            - --threads
+            - "4"
+            - --timeout
+            - "40"
+            - --worker-tmp-dir
+            - /tmp
+            - mmportal.wsgi:application
+          env: *appEnv
+          securityContext: *locked
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: state, mountPath: /var/lib/bmy-r0}
+            - {name: app-tmp, mountPath: /tmp}
+        - name: proxy
+          image: "@PROXY_IMAGE@"
+          command: [nginx, -c, /r0-config/nginx.conf, -g, "daemon off;"]
+          ports: [{name: http, containerPort: 8080}]
+          startupProbe:
+            httpGet: &httpsProbe
+              port: http
+              path: /healthz/
+              httpHeaders: [{name: Host, value: "@HOST@"}]
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: *httpsProbe
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: *httpsProbe
+            periodSeconds: 10
+            failureThreshold: 6
+          securityContext: *locked
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          volumeMounts:
+            - {name: config, mountPath: /r0-config, readOnly: true}
+            - {name: static, mountPath: /r0-static, readOnly: true}
+            - {name: proxy-tmp, mountPath: /tmp}
+        - name: maintenance
+          image: "@APP_IMAGE@"
+          command:
+            - sh
+            - -ec
+            - |
+              export DJANGO_SETTINGS_MODULE=r0_smtp_settings PYTHONPATH=/app:/r0-config
+              while true; do
+                timeout 120 python /r0-config/backup.py create
+                python -m django deliver_account_notifications
+                sleep 60
+              done
+          env:
+            - {name: BMY_R0_STATE_ROOT, value: /var/lib/bmy-r0}
+            - {name: PUBLIC_BASE_URL, value: "https://@HOST@"}
+            - {name: DJANGO_ALLOWED_HOSTS, value: "@HOST@"}
+            - {name: OPENBLAS_NUM_THREADS, value: "1"}
+            - {name: OMP_NUM_THREADS, value: "1"}
+            - {name: MPLCONFIGDIR, value: /tmp/matplotlib}
+            - name: DJANGO_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: r0-app, key: django-secret-key}}
+            - name: ACCOUNT_TOKEN_ENCRYPTION_KEY
+              valueFrom: {secretKeyRef: {name: r0-app, key: account-token-encryption-key}}
+            - name: DEFAULT_FROM_EMAIL
+              valueFrom: {secretKeyRef: {name: r0-app, key: sender-email}}
+            - name: EMAIL_HOST
+              valueFrom: {secretKeyRef: {name: r0-smtp, key: host}}
+            - name: EMAIL_HOST_USER
+              valueFrom: {secretKeyRef: {name: r0-smtp, key: username}}
+            - name: EMAIL_HOST_PASSWORD
+              valueFrom: {secretKeyRef: {name: r0-smtp, key: password}}
+          securityContext: *locked
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 768Mi}
+          volumeMounts:
+            - {name: config, mountPath: /r0-config, readOnly: true}
+            - {name: state, mountPath: /var/lib/bmy-r0}
+            - {name: backup, mountPath: /var/lib/bmy-r0-backup}
+            - {name: maintenance-tmp, mountPath: /tmp}
+      volumes:
+        - name: state
+          persistentVolumeClaim: {claimName: r0-synthetic-state}
+        - name: backup
+          persistentVolumeClaim: {claimName: r0-synthetic-backup}
+        - {name: config, configMap: {name: "@CONFIG_NAME@"}}
+        - {name: static, emptyDir: {sizeLimit: 256Mi}}
+        - {name: app-tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: proxy-tmp, emptyDir: {sizeLimit: 64Mi}}
+        - {name: maintenance-tmp, emptyDir: {sizeLimit: 128Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: r0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: bmycure4mm-r0
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: r0
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: ["@HOST@"]
+      secretName: r0-ingress-tls
+  rules:
+    - host: "@HOST@"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: r0
+                port: {name: http}
