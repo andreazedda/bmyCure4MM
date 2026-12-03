@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Synthetic simulation report{% endblock %}
+{% block content %}
+<article class="card mx-auto">
+    <div class="card-body">
+        <h1 class="h3"><span class="t-en">Synthetic simulation report</span><span class="t-it">Rapporto di simulazione sintetica</span></h1>
+        <p>{{ attempt.scenario.title }} · {{ attempt.submitted|date:"Y-m-d H:i T" }}</p>
+        <p class="alert alert-secondary"><span class="t-en">These model outputs describe invented inputs. Use them to explore what-if questions. Uncertainty was not estimated.</span><span class="t-it">Questi risultati del modello descrivono input inventati. Usali per esplorare scenari ipotetici. L’incertezza non è stata stimata.</span> <strong>SIMULATED · E1</strong></p>
+
+        {% if previous %}<p><span class="t-en">The reference column shows your previous run on this scenario. Check the source and inputs before comparing the columns.</span><span class="t-it">La colonna di riferimento mostra la tua esecuzione precedente sullo stesso scenario. Controlla sorgente e input prima di confrontare le colonne.</span></p>{% endif %}
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <caption><span class="t-en">Values from each model run. A dash indicates a value that was unavailable.</span><span class="t-it">Valori di ogni esecuzione del modello. Il trattino indica un valore non disponibile.</span></caption>
+                <thead><tr>
+                    <th scope="col"><span class="t-en">Measure</span><span class="t-it">Misura</span></th>
+                    {% if previous %}<th scope="col"><span class="t-en">Reference</span><span class="t-it">Riferimento</span></th>{% endif %}
+                    <th scope="col"><span class="t-en">Selected run</span><span class="t-it">Esecuzione selezionata</span></th>
+                </tr></thead>
+                <tbody>
+                    <tr><th scope="row"><span class="t-en">Model window (days)</span><span class="t-it">Finestra del modello (giorni)</span></th>{% if previous %}<td>{{ previous.parameters.time_horizon|default_if_none:'—' }}</td>{% endif %}<td>{{ attempt.parameters.time_horizon|default_if_none:'—' }}</td></tr>
+                    <tr><th scope="row"><span class="t-en">Tumor reduction (fraction)</span><span class="t-it">Riduzione tumorale (frazione)</span></th>{% if previous %}<td>{{ previous.results_summary.tumor_reduction|floatformat:3|default:'—' }}</td>{% endif %}<td>{{ summary.tumor_reduction|floatformat:3|default:'—' }}</td></tr>
+                    <tr><th scope="row"><span class="t-en">Healthy-cell loss (fraction)</span><span class="t-it">Perdita di cellule sane (frazione)</span></th>{% if previous %}<td>{{ previous.results_summary.healthy_loss|floatformat:3|default:'—' }}</td>{% endif %}<td>{{ summary.healthy_loss|floatformat:3|default:'—' }}</td></tr>
+                    <tr><th scope="row"><span class="t-en">Time below initial tumor burden (fraction)</span><span class="t-it">Tempo sotto il carico tumorale iniziale (frazione)</span></th>{% if previous %}<td>{{ previous.results_summary.durability_index|floatformat:3|default:'—' }}</td>{% endif %}<td>{{ summary.durability_index|floatformat:3|default:'—' }}</td></tr>
+                    <tr><th scope="row"><span class="t-en">Model source</span><span class="t-it">Sorgente del modello</span></th>{% if previous %}<td><code class="text-break">{{ previous_provenance.source_sha|default:'UNAVAILABLE' }}</code></td>{% endif %}<td><code class="text-break">{{ provenance.source_sha|default:'UNAVAILABLE' }}</code></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <details>
+            <summary><span class="t-en">Definitions and reproducibility</span><span class="t-it">Definizioni e riproducibilità</span></summary>
+            <p class="mt-2"><span class="t-en">A fraction of 0.1 represents 10% of the starting count or time window. The JSON file records the exact parameters, model source and file checksums.</span><span class="t-it">Una frazione di 0,1 rappresenta il 10% del conteggio iniziale o della finestra temporale. Il JSON riporta i parametri esatti, il sorgente del modello e le impronte dei file.</span></p>
+            <a class="t-en" href="{% url 'docs_viewer:view' path='docs/guides/mathematical_models_en.md' %}">Equations and assumptions</a>
+            <a class="t-it" href="{% url 'docs_viewer:view' path='docs/guides/mathematical_models.md' %}">Equazioni e ipotesi</a>
+            {% if provenance.summary_sha256 %}<p class="small mt-2 text-break">SHA-256 <code>{{ provenance.summary_sha256 }}</code></p>{% endif %}
+        </details>
+        <div class="d-print-none d-flex flex-wrap gap-2 mt-3">
+            <button type="button" class="btn btn-primary" onclick="window.print()"><span class="t-en">Print or save PDF</span><span class="t-it">Stampa o salva PDF</span></button>
+            <a class="btn btn-outline-secondary" href="{% url 'simulator:attempt_export' attempt.pk %}"><span class="t-en">Download study data (JSON)</span><span class="t-it">Scarica i dati dello studio (JSON)</span></a>
+            <a class="btn btn-link" href="{% url 'simulator:scenario_detail' attempt.scenario_id %}"><span class="t-en">Back to the scenario</span><span class="t-it">Torna allo scenario</span></a>
+        </div>
+    </div>
+</article>
+{% endblock %}

@@ -21,7 +21,7 @@ Try a what-if question on an invented scenario. For example, run the model with 
 1. [Request access](/access/request/) using your email and a short description of the research or learning task. Use invented examples when describing the work.
 2. Verify your email and wait for review. The reviewer assigns a time-limited research permission. The role and affiliation you enter describe your request.
 3. Use the activation email to set your password. Sign in, open a synthetic scenario, and change one hypothetical input at a time.
-4. Open your saved run to read the graph and export the underlying table. If an activation link expired, ask the reviewer to reissue it. For expired access, request a renewal from the reviewer.
+4. Open your saved run to read the graph and export the underlying table. The printable report shows the selected run and your preceding run for the same scenario, when available. Choose **Print or save PDF** for a copy. If activation or access expired, ask the reviewer to reissue the link or renew access.
 
 ```mermaid
 flowchart TD

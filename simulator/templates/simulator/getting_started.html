@@ -17,6 +17,16 @@
                     <span class="t-en">The displayed ranges are model-input constraints, not clinical safety limits. Outputs cannot select a treatment or authorize a dose change.</span>
                     <span class="t-it">Gli intervalli mostrati sono vincoli degli input del modello, non limiti di sicurezza clinica. Gli output non possono scegliere un trattamento né autorizzare una modifica della dose.</span>
                 </div>
+                {% if request.synthetic_research_only %}
+                <section class="mb-4" aria-labelledby="learning-paths">
+                    <h2 class="h5" id="learning-paths"><span class="t-en">Choose how to start</span><span class="t-it">Scegli come iniziare</span></h2>
+                    <ul>
+                        <li><a href="{% url 'simulator:scenario_list' %}"><span class="t-en">Explore a guided example</span><span class="t-it">Esplora un esempio guidato</span></a><span class="t-en">. Start with an invented scenario, change its duration and read the results.</span><span class="t-it">. Parti da uno scenario inventato, cambia la durata e leggi i risultati.</span></li>
+                        <li><a href="{% url 'simulator:algorithm_transparency' %}"><span class="t-en">Review the research assumptions</span><span class="t-it">Esamina le ipotesi di ricerca</span></a><span class="t-en">. See how the inputs drive the model before comparing runs.</span><span class="t-it">. Scopri come gli input alimentano il modello prima di confrontare le esecuzioni.</span></li>
+                    </ul>
+                    {% include 'accounts/_synthetic_research_help.html' %}
+                </section>
+                {% endif %}
                 <ol class="list-group list-group-numbered mb-4">
                     <li class="list-group-item">
                         <strong class="t-en">Choose a synthetic scenario.</strong>
@@ -43,7 +53,7 @@
                         <span class="t-it"> Confronta traiettorie simulate senza tradurle in assistenza al paziente.</span>
                     </li>
                 </ol>
-                <div class="d-flex flex-wrap gap-2">
+                {% if not request.synthetic_research_only %}<div class="d-flex flex-wrap gap-2">
                     <a href="{% url 'simulator:scenario_list' %}" class="btn btn-primary">
                         <span class="t-en">Open synthetic scenarios</span>
                         <span class="t-it">Apri scenari sintetici</span>
@@ -52,7 +62,7 @@
                         <span class="t-en">Inspect model rules</span>
                         <span class="t-it">Esamina le regole del modello</span>
                     </a>
-                </div>
+                </div>{% endif %}
             </div>
         </div>
     </div>

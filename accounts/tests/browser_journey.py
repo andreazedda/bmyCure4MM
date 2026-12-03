@@ -325,6 +325,20 @@ class RegistrationBrowserJourney(StaticLiveServerTestCase):
                         with page.expect_download() as download:
                             page.get_by_role("link", name="Download CSV", exact=True).click()
                         self.assertTrue(download.value.suggested_filename.endswith(".csv"))
+                        if synthetic_only:
+                            report_url = page.get_by_role("link", name="Open printable report").get_attribute(
+                                "href"
+                            )
+                            report_page = context.new_page()
+                            self.assertEqual(report_page.goto(self.live_server_url + report_url).status, 200)
+                            expect(
+                                report_page.get_by_role("heading", name="Synthetic simulation report")
+                            ).to_be_visible()
+                            expect(report_page.get_by_role("columnheader", name="Reference")).to_be_visible()
+                            expect(report_page.get_by_text("SIMULATED · E1")).to_be_visible()
+                            self.assertTrue(report_page.pdf(format="A4").startswith(b"%PDF-"))
+                            capture(report_page, f"19-synthetic-report-{index}")
+                            report_page.close()
                         if index:
                             self.assertIsNotNone(first_run)
                             forbidden = self.live_server_url + f"/sim/attempts/{first_run}/export/"

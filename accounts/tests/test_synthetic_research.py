@@ -160,10 +160,18 @@ class SyntheticResearchTests(LifecycleMixin, TestCase):
                 self.assertEqual(
                     self.client.get(f"/{namespace}/attempts/{other_attempt.pk}/plot/embed/").status_code, 404
                 )
+                self.assertEqual(
+                    self.client.get(
+                        f"/{namespace}/attempts/{other_attempt.pk}/export/?format=report"
+                    ).status_code,
+                    404,
+                )
             own_attempt.artifacts = {"csv": f"{settings.MEDIA_URL}{sentinel.name}"}
             own_attempt.save(update_fields=["artifacts"])
             self.assertEqual(self.client.get(own_url + "?format=csv").status_code, 404)
             self.assertNotContains(self.client.get(own_url), sentinel.name)
+            self.assertContains(self.client.get(own_url + "?format=report"), "SIMULATED · E1")
+            self.assertNotContains(self.client.get(own_url + "?format=report"), "0.300")
             self.assertEqual(self.client.get(settings.MEDIA_URL + sentinel.name).status_code, 404)
         services.change_access(self.owner.user, self.researcher.pk, AccessProfile.AccessState.REVOKED)
         self.assertEqual(self.client.get(own_url).status_code, 302)

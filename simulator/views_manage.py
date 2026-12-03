@@ -477,6 +477,16 @@ def _attempt_artifact_path(attempt, kind: str) -> Path:
     return path
 
 
+def _synthetic_provenance(attempt):
+    manifest = attempt.artifacts.get("manifest")
+    if isinstance(manifest, dict) and (
+        canonical_sha256(attempt.parameters) == manifest.get("input_sha256")
+        and canonical_sha256(attempt.results_summary) == manifest.get("summary_sha256")
+    ):
+        return manifest
+    return {"status": "UNAVAILABLE", "uncertainty": "NOT_ESTIMATED"}
+
+
 @login_required
 def export_attempt(request: HttpRequest, pk: int) -> HttpResponse:
     synthetic_only = getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False)
@@ -488,6 +498,16 @@ def export_attempt(request: HttpRequest, pk: int) -> HttpResponse:
         return HttpResponseForbidden("Not allowed")
     if attempt.user_id and attempt.user_id != request.user.id and not is_editor(request.user):
         return HttpResponseForbidden("Not allowed")
+    if synthetic_only and request.GET.get("format") == "report":
+        earlier = queryset.filter(scenario_id=attempt.scenario_id, submitted__lt=attempt.submitted)
+        previous = earlier.first()
+        return render(request, "simulator/synthetic_report.html", {
+            "attempt": attempt,
+            "summary": attempt.results_summary,
+            "provenance": _synthetic_provenance(attempt),
+            "previous": previous,
+            "previous_provenance": _synthetic_provenance(previous) if previous else None,
+        })
     if request.GET.get("format") == "csv":
         path = _attempt_artifact_path(attempt, "csv")
         response = FileResponse(path.open("rb"), as_attachment=True, filename=f"simulation-{attempt.pk}.csv", content_type="text/csv")
@@ -523,16 +543,8 @@ def export_attempt(request: HttpRequest, pk: int) -> HttpResponse:
             downloads[kind] = url
         payload["results"] = downloads
         payload["artifacts"] = downloads
-        manifest = attempt.artifacts.get("manifest")
-        if isinstance(manifest, dict) and (
-            canonical_sha256(attempt.parameters) == manifest.get("input_sha256")
-            and canonical_sha256(attempt.results_summary) == manifest.get("summary_sha256")
-        ):
-            payload["provenance"] = manifest
-            payload["governance"]["model_version"] = manifest.get("source_sha", "UNAVAILABLE")
-        else:
-            payload["provenance"] = {"status": "UNAVAILABLE", "uncertainty": "NOT_ESTIMATED"}
-            payload["governance"]["model_version"] = "UNAVAILABLE"
+        payload["provenance"] = _synthetic_provenance(attempt)
+        payload["governance"]["model_version"] = payload["provenance"].get("source_sha", "UNAVAILABLE")
     return JsonResponse(payload)
 
 

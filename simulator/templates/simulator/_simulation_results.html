@@ -399,6 +399,11 @@
                     <a class="btn btn-outline-dark btn-sm" href="{% url 'simulator:attempt_export' attempt.pk %}" target="_blank" rel="noopener" data-audit="export_study">
                         <span class="t-en">Export study</span><span class="t-it">Esporta studio</span>
                     </a>
+                    {% if request.synthetic_research_only %}
+                    <a class="btn btn-outline-dark btn-sm" href="{% url 'simulator:attempt_export' attempt.pk %}?format=report" target="_blank" rel="noopener">
+                        <span class="t-en">Open printable report</span><span class="t-it">Apri il rapporto stampabile</span>
+                    </a>
+                    {% endif %}
                 {% endif %}
             </div>
             <div class="novice-tip alert alert-info mt-3">
@@ -406,16 +411,20 @@
                     <strong>Simulation-support note:</strong>
                     <ul class="mb-0">
                         <li>Compare repeated runs one parameter set at a time.</li>
+                        {% if not request.synthetic_research_only %}
                         <li>Use larger cohorts when you need broader variability bands.</li>
                         <li>Use Patient Twin only if you want clinic-linked assessment context in the model inputs.</li>
+                        {% endif %}
                     </ul>
                 </div>
                 <div class="t-it">
                     <strong>Nota di supporto simulativo:</strong>
                     <ul class="mb-0">
                         <li>Confronta run ripetute modificando un set di parametri alla volta.</li>
+                        {% if not request.synthetic_research_only %}
                         <li>Usa coorti più grandi quando servono bande di variabilità più ampie.</li>
                         <li>Usa Patient Twin solo se vuoi contesto clinico collegato agli input del modello.</li>
+                        {% endif %}
                     </ul>
                 </div>
             </div>
@@ -430,11 +439,11 @@
             </div>
         {% endif %}
     </div>
-    <div class="card-footer">
+    {% if not request.synthetic_research_only %}<div class="card-footer">
         <label for="clinical-note" class="form-label small fw-semibold">
             <span class="t-en">Workspace note (not stored)</span>
             <span class="t-it">Nota workspace (non salvata)</span>
         </label>
         <textarea id="clinical-note" class="form-control" rows="3" placeholder="Summarise model interpretation or comparison ideas."></textarea>
-    </div>
+    </div>{% endif %}
 </div>

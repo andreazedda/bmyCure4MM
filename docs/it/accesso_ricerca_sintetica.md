@@ -21,7 +21,7 @@ Esplora una domanda del tipo «che cosa succede se» su uno scenario inventato. 
 1. [Richiedi l’accesso](/access/request/) con la tua email e una breve descrizione del lavoro di ricerca o didattica. Nella descrizione usa esempi inventati.
 2. Conferma l’email e attendi la revisione. Il revisore assegna un’autorizzazione di ricerca con scadenza. Ruolo e affiliazione descrivono la richiesta.
 3. Imposta la password tramite l’email di attivazione. Accedi, apri uno scenario sintetico e modifica un valore ipotetico alla volta.
-4. Apri la tua esecuzione salvata per leggere il grafico e scaricare i valori in tabella. Se il collegamento è scaduto, chiedi al revisore di inviarne uno nuovo. Se è scaduto l’accesso, chiedi il rinnovo al revisore.
+4. Apri la tua esecuzione salvata per leggere il grafico e scaricare i valori in tabella. Il rapporto stampabile mostra l’esecuzione selezionata e, quando disponibile, la tua precedente sullo stesso scenario. Scegli **Stampa o salva PDF** per ottenere una copia. Se è scaduto il link o l’accesso, chiedi al revisore un nuovo collegamento o il rinnovo.
 
 ```mermaid
 flowchart TD
