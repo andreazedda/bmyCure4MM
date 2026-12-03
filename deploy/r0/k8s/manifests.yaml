@@ -3,6 +3,7 @@ kind: Namespace
 metadata:
   name: bmycure4mm-r0
   labels:
+    app.kubernetes.io/part-of: bmycure4mm-r0
     pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: v1
@@ -65,20 +66,9 @@ spec:
               kubernetes.io/metadata.name: "@INGRESS_NAMESPACE@"
           podSelector:
             matchLabels:
-              app.kubernetes.io/name: traefik
-      ports: [{protocol: TCP, port: 8080}]
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels: {k8s-app: kube-dns}
-      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
-    - to:
-        - ipBlock:
-            cidr: "@SMTP_IPV4@/32"
-      ports: [{protocol: TCP, port: 587}]
+              app.kubernetes.io/name: "@INGRESS_POD_NAME@"
+      ports: [{protocol: TCP, port: @INGRESS_PORT@}]
+@MAIL_EGRESS@
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -101,6 +91,7 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60
+@STORAGE_AFFINITY@
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -185,7 +176,9 @@ spec:
         - name: proxy
           image: "@PROXY_IMAGE@"
           command: [nginx, -c, /r0-config/nginx.conf, -g, "daemon off;"]
-          ports: [{name: http, containerPort: 8080}]
+          ports:
+            - {name: http, containerPort: 8080}
+@PROXY_TLS_PORT@
           startupProbe:
             httpGet: &httpsProbe
               port: http
@@ -209,13 +202,14 @@ spec:
             - {name: config, mountPath: /r0-config, readOnly: true}
             - {name: static, mountPath: /r0-static, readOnly: true}
             - {name: proxy-tmp, mountPath: /tmp}
+@PROXY_TLS_MOUNT@
         - name: maintenance
           image: "@APP_IMAGE@"
           command:
             - sh
             - -ec
             - |
-              export DJANGO_SETTINGS_MODULE=r0_smtp_settings PYTHONPATH=/app:/r0-config
+              export DJANGO_SETTINGS_MODULE=@MAIL_SETTINGS@ PYTHONPATH=/app:/r0-config
               while true; do
                 timeout 120 python /r0-config/backup.py create
                 python -m django deliver_account_notifications
@@ -234,12 +228,7 @@ spec:
               valueFrom: {secretKeyRef: {name: r0-app, key: account-token-encryption-key}}
             - name: DEFAULT_FROM_EMAIL
               valueFrom: {secretKeyRef: {name: r0-app, key: sender-email}}
-            - name: EMAIL_HOST
-              valueFrom: {secretKeyRef: {name: r0-smtp, key: host}}
-            - name: EMAIL_HOST_USER
-              valueFrom: {secretKeyRef: {name: r0-smtp, key: username}}
-            - name: EMAIL_HOST_PASSWORD
-              valueFrom: {secretKeyRef: {name: r0-smtp, key: password}}
+@SMTP_SECRET_ENV@
           securityContext: *locked
           resources:
             requests: {cpu: 100m, memory: 256Mi}
@@ -255,6 +244,7 @@ spec:
         - name: backup
           persistentVolumeClaim: {claimName: r0-synthetic-backup}
         - {name: config, configMap: {name: "@CONFIG_NAME@"}}
+@PROXY_TLS_VOLUME@
         - {name: static, emptyDir: {sizeLimit: 256Mi}}
         - {name: app-tmp, emptyDir: {sizeLimit: 256Mi}}
         - {name: proxy-tmp, emptyDir: {sizeLimit: 64Mi}}
@@ -268,17 +258,16 @@ spec:
   type: ClusterIP
   selector:
     app.kubernetes.io/name: bmycure4mm-r0
-  ports: [{name: http, port: 80, targetPort: http}]
+  ports: [@SERVICE_PORT@]
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: r0
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
+@INGRESS_ANNOTATIONS@
 spec:
-  ingressClassName: traefik
+  ingressClassName: "@INGRESS_CLASS@"
   tls:
     - hosts: ["@HOST@"]
       secretName: r0-ingress-tls

@@ -93,6 +93,30 @@ def test_renderer_refuses_unpinned_or_ambiguous_values(arguments):
     assert render(*arguments).returncode == 2
 
 
+def test_clusterlab_tunnel_terminates_tls_without_shared_ingress_or_mail_egress():
+    result = subprocess.run(
+        [sys.executable, str(K8S / "render.py"), *INPUTS[:-2], "--fixture-mail", "--ingress-class", "tunnel"],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    resources = {(doc["kind"], doc["metadata"]["name"]): doc for doc in yaml.safe_load_all(result.stdout)}
+    assert ("Ingress", "r0") not in resources
+    assert resources["Service", "r0"]["spec"]["ports"] == [{"name": "https", "port": 443, "targetPort": "https"}]
+    network = resources["NetworkPolicy", "r0-ingress-and-mail"]["spec"]
+    assert network["egress"] == []
+    ingress, = network["ingress"]
+    peer, = ingress["from"]
+    assert peer["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] == "bmycure4mm-r0"
+    assert peer["podSelector"]["matchLabels"]["app.kubernetes.io/name"] == "r0-tunnel"
+    assert ingress["ports"] == [{"protocol": "TCP", "port": 8443}]
+    pod = resources["Deployment", "r0"]["spec"]["template"]["spec"]
+    web, proxy, maintenance = pod["containers"]
+    assert "/r0-tls" in [mount["mountPath"] for mount in proxy["volumeMounts"]]
+    assert all("/r0-tls" not in [mount["mountPath"] for mount in container["volumeMounts"]] for container in (web, maintenance))
+    assert all("r0-smtp" not in repr(item) for item in maintenance["env"])
+
+
 def test_snapshot_retention_and_non_overwriting_restore(tmp_path):
     module = runpy.run_path(str(K8S / "backup.py"))
     state, backup, restored = (tmp_path / name for name in ("state", "backup", "restore"))

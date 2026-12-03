@@ -65,6 +65,7 @@ def main():
     parser.add_argument("--context", required=True, help="Approved kubectl context")
     parser.add_argument("--clinical-namespace", default="bmycure4mm")
     parser.add_argument("--host", required=True, help="Authorized pilot hostname")
+    parser.add_argument("--tunnel", action="store_true", help="Verify the dedicated Clusterlab HTTPS edge.")
     parser.add_argument("--source-sha", required=True)
     parser.add_argument("--app-digest", required=True, help="Verified application manifest digest")
     parser.add_argument("--proxy-digest", required=True, help="Verified proxy manifest digest")
@@ -111,12 +112,21 @@ def main():
         "disjoint-clinical-storage",
     )
 
-    ingress = read(args.context, NAMESPACE, "ingress", "r0")
-    require(
-        args.host in {rule["host"] for rule in ingress["spec"]["rules"]}
-        and args.host in {host for tls in ingress["spec"]["tls"] for host in tls["hosts"]},
-        "ingress-host",
-    )
+    if args.tunnel:
+        edge = read(args.context, NAMESPACE, "deployment", "r0-tunnel")
+        config = read(args.context, NAMESPACE, "configmap", "r0-tunnel-config")["data"]["config.yml"]
+        service = read(args.context, NAMESPACE, "service", "r0")["spec"]
+        require(edge["status"].get("readyReplicas") == 1, "tunnel-readiness")
+        require(f"hostname: {args.host}\n" in config and f"originServerName: {args.host}\n" in config, "tunnel-host")
+        require("caPool:" in config and "noTLSVerify:" not in config, "tunnel-origin-verification")
+        require(service["type"] == "ClusterIP" and service["ports"][0]["port"] == 443, "private-origin")
+    else:
+        ingress = read(args.context, NAMESPACE, "ingress", "r0")
+        require(
+            args.host in {rule["host"] for rule in ingress["spec"]["rules"]}
+            and args.host in {host for tls in ingress["spec"]["tls"] for host in tls["hosts"]},
+            "ingress-host",
+        )
     origin = f"https://{args.host}"
     require(http_status(origin + "/healthz/") == 200, "https-health")
     for path in ("/patients/", "/api/patients/", "/research/", "/media/", "/api/design-report/"):

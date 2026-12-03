@@ -1,0 +1,88 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: r0-tunnel-egress
+  namespace: bmycure4mm-r0
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: r0-tunnel}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: bmycure4mm-r0}
+      ports: [{protocol: TCP, port: 8443}]
+    - to:
+        - ipBlock: {cidr: 198.41.192.0/24}
+        - ipBlock: {cidr: 198.41.200.0/24}
+      ports: [{protocol: TCP, port: 7844}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: r0-tunnel-config
+  namespace: bmycure4mm-r0
+data:
+  config.yml: |
+    credentials-file: /r0-credentials/credentials.json
+    protocol: http2
+    metrics: 0.0.0.0:2000
+    ingress:
+      - hostname: bmycure4mm-r0.clusterlab.uk
+        service: https://r0.bmycure4mm-r0.svc.cluster.local:443
+        originRequest:
+          originServerName: bmycure4mm-r0.clusterlab.uk
+          httpHostHeader: bmycure4mm-r0.clusterlab.uk
+          caPool: /r0-trust/ca.crt
+      - service: http_status:404
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: r0-tunnel
+  namespace: bmycure4mm-r0
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: r0-tunnel}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: r0-tunnel}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: tunnel
+          image: docker.io/cloudflare/cloudflared@sha256:072c067d25ccbe61d46e18f0d0723255f2bb5304f7317caa95b27031520ff92c
+          args: [tunnel, --config, /r0-edge/config.yml, --no-autoupdate, run, bmycure4mm-r0]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 192Mi}
+          ports: [{name: metrics, containerPort: 2000}]
+          readinessProbe:
+            httpGet: {port: metrics, path: /ready}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: config, mountPath: /r0-edge, readOnly: true}
+            - {name: credentials, mountPath: /r0-credentials, readOnly: true}
+            - {name: trust, mountPath: /r0-trust, readOnly: true}
+      volumes:
+        - {name: config, configMap: {name: r0-tunnel-config}}
+        - {name: credentials, secret: {secretName: r0-tunnel-credentials, defaultMode: 288}}
+        - {name: trust, configMap: {name: r0-tunnel-trust}}
