@@ -1,6 +1,7 @@
 """Dedicated synthetic runtime. Start it with a new, private state volume."""
 
 import os
+from copy import deepcopy
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -31,6 +32,7 @@ for setting, relative in {
 os.environ["DJANGO_DEBUG"] = "0"
 
 from .settings import *  # noqa: E402,F403
+from .settings import LOGGING as BASE_LOGGING  # noqa: E402
 
 SYNTHETIC_RESEARCH_ONLY = True
 SYNTHETIC_RESEARCH_PAUSED = os.environ.get("BMY_R0_PAUSE_RESEARCH", "0") == "1"
@@ -47,3 +49,9 @@ EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
 EMAIL_FILE_PATH = state_root / "mail"
 if EMAIL_FILE_PATH.resolve() != EMAIL_FILE_PATH:
     raise ImproperlyConfigured("R0 mail must stay in the dedicated state volume.")
+
+# ActivityLoggingMiddleware records route names and status without URL parameters.
+LOGGING = deepcopy(BASE_LOGGING)
+LOGGING["handlers"]["r0_no_request_targets"] = {"class": "logging.NullHandler"}
+for logger_name in ("django.request", "django.security", "django.server"):
+    LOGGING["loggers"][logger_name] = {"handlers": ["r0_no_request_targets"], "propagate": False}

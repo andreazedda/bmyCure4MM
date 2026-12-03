@@ -44,6 +44,11 @@ root = Path(os.environ["BMY_R0_STATE_ROOT"]).resolve()
 assert Path(settings.DATABASES["default"]["NAME"]) == root / "db.sqlite3"
 assert settings.MEDIA_ROOT == root / "media"
 assert settings.LOGS_DIR == root / "logs"
+for handler in settings.LOGGING["handlers"].values():
+    if "filename" in handler:
+        assert Path(handler["filename"]).parent == root / "logs"
+for logger in ("django.request", "django.security", "django.server"):
+    assert not settings.LOGGING["loggers"][logger]["propagate"]
 assert settings.EMAIL_FILE_PATH == root / "mail"
 assert settings.CELERY_BROKER_URL == "memory://"
 assert settings.CELERY_RESULT_BACKEND == "cache+memory://"
