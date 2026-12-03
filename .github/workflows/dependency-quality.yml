@@ -38,6 +38,7 @@ jobs:
       - run: uv run --frozen --extra chemistry python manage.py check
       - run: uv run --frozen --extra chemistry python manage.py makemigrations --check --dry-run
       - run: uv run --frozen --extra chemistry pytest -q tests/test_dependency_reproducibility.py
+      - run: uv run --frozen --extra chemistry python manage.py test --settings=mmportal.settings_test chemtools.tests --noinput
 
   core-without-chemistry:
     runs-on: ubuntu-latest
@@ -105,7 +106,7 @@ jobs:
       - run: uv sync --frozen --group screenshots
       - run: uv run --frozen python -m scripts.check_developer_atlas
       - run: uv run --frozen --group screenshots python manage.py test accounts.tests --noinput
-      - run: uv run --frozen --group screenshots python manage.py test accounts.tests.browser_journey docs_viewer.tests.browser_audit --noinput
+      - run: uv run --frozen --group screenshots python manage.py test accounts.tests.browser_journey chemtools.tests.browser_journey docs_viewer.tests.browser_audit --noinput
 
   required:
     name: required

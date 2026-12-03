@@ -59,8 +59,13 @@ class ChemJob(models.Model):
         return None
 
     def status_label(self) -> tuple[str, str]:
-        log_text = (self.log or "").strip()
-        if log_text.startswith("ERROR"):
+        if self.progress_message == "Failed":
+            return "Failed", "danger"
+        if self.progress_message == "Completed!":
+            return "Completed", "success"
+        if self.progress_message == "Queued for retry..." or 0 < self.progress_percent < 100:
+            return "Queued", "secondary"
+        if any(line.startswith("ERROR:") for line in (self.log or "").splitlines()):
             return "Failed", "danger"
         if self.out_html or self.out_csv:
             return "Completed", "success"
