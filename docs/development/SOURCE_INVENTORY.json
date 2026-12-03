@@ -403,7 +403,7 @@
           "methods": [
             {
               "name": "simulate",
-              "signature": "simulate(self)",
+              "signature": "simulate(self, *, deadline: float | None=None)",
               "line": 31
             }
           ],
