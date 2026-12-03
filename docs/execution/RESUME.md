@@ -28,4 +28,9 @@
 | `R0_RELEASE_ACCEPTED` | BLOCKED | Resta l’approvazione sul candidato dopo CI, target e UAT. |
 | `R1_PREPARATION_STATUS` | PARTIAL | Importer e provenienza esercitati con fixture sintetiche. Restano grant per caso e gate clinici, organizzativi e autorizzativi. |
 
-`GO_R0` resta aperto. Il tag GHCR `r0-674444b` corrisponde al digest in esecuzione. La posta di collaudo rimane nel namespace e usa indirizzi `example.test`. Le fixture hanno accesso revocato. I log operativi sono nell’area protetta `target` del profilo isolato su NVMe. Restano la consegna degli avvisi a un referente autorizzato, UAT e accettazione del rilascio. Il follow-up su Drug Discovery riguarda una superficie esclusa dal pilot e prosegue in un checkout separato.
+`GO_R0` resta aperto. Il tag GHCR `r0-674444b` corrisponde al digest in esecuzione. La posta di collaudo rimane nel namespace e usa indirizzi `example.test`. Le fixture hanno accesso revocato. I log operativi sono nell’area protetta `target` del profilo isolato su NVMe. Restano la consegna degli avvisi a un referente autorizzato (C63), UAT (C64) e l’accettazione del rilascio.
+
+## Attività successive al rollout R0
+
+- Il rilascio separato di Drug Discovery ha corretto il titolo illeggibile della card e la persistenza IT/EN. Il candidato `57ca202eb75d51cde4794ba032b09f9bd6eca70b` e il digest effettivo dell’istanza preesistente sono tracciati nella [verifica del rollout della PR #99](https://github.com/andreazedda/bmyCure4MM/pull/99#issuecomment-7383940676). Sono verificati backup e restore, DNS/HTTPS, web, worker, job notifiche e browser a 390 px. Il digest R0 è quello riportato nella matrice sopra.
+- Il lavoro R1 su fixture è nel checkout separato `codex/r1-case-grants`. Grant e MFA, alias per studio, verifica tecnica delle fonti, review indipendente e audit per la lettura sono disponibili per il seguito. Il registro del branch R1 dettaglia le evidenze e le integrazioni ancora necessarie. L’attivazione R1 resta chiusa.
