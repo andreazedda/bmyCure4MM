@@ -1,0 +1,86 @@
+rule_files:
+  - clusterlab-monitoring.rules.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: HTTPS failure is sustained and scoped to the pilot
+    interval: 1m
+    input_series:
+      - series: 'probe_success{instance="https://bmycure4mm-r0.clusterlab.uk/healthz/"}'
+        values: '0+0x6 1+0x2'
+      - series: 'probe_success{instance="https://bmycure4mm.clusterlab.uk/healthz/"}'
+        values: '0+0x9'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: BmyCure4MMR0HttpsUnavailable
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: BmyCure4MMR0HttpsUnavailable
+        exp_alerts:
+          - exp_labels:
+              instance: https://bmycure4mm-r0.clusterlab.uk/healthz/
+              pilot: synthetic-r0
+              severity: warning
+            exp_annotations:
+              summary: R0 pilot HTTPS health check is failing
+              description: Check the DNS record, both TLS hops, the tunnel and application readiness.
+      - eval_time: 8m
+        alertname: BmyCure4MMR0HttpsUnavailable
+        exp_alerts: []
+
+  - name: Deployment and restart alerts ignore unrelated namespaces
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="bmycure4mm-r0",deployment="r0"}'
+        values: '1+0x12'
+      - series: 'kube_deployment_spec_replicas{namespace="bmycure4mm-r0",deployment="r0"}'
+        values: '2+0x12'
+      - series: 'kube_deployment_status_replicas_available{namespace="unrelated",deployment="r0"}'
+        values: '0+0x12'
+      - series: 'kube_deployment_spec_replicas{namespace="unrelated",deployment="r0"}'
+        values: '2+0x12'
+      - series: 'kube_pod_container_status_restarts_total{namespace="bmycure4mm-r0",pod="r0-test",container="web"}'
+        values: '0+1x12'
+      - series: 'kube_pod_container_status_restarts_total{namespace="unrelated",pod="r0-test",container="web"}'
+        values: '0+1x12'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: BmyCure4MMR0DeploymentUnavailable
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: BmyCure4MMR0DeploymentUnavailable
+        exp_alerts:
+          - exp_labels: {namespace: bmycure4mm-r0, deployment: r0, pilot: synthetic-r0, severity: warning}
+            exp_annotations:
+              summary: R0 pilot rollout is below the requested readiness
+              description: Inspect the deployment conditions, events and last verified image in the R0 namespace.
+      - eval_time: 10m
+        alertname: BmyCure4MMR0ContainerRestart
+        exp_alerts:
+          - exp_labels: {namespace: bmycure4mm-r0, pod: r0-test, container: web, pilot: synthetic-r0, severity: warning}
+            exp_annotations:
+              summary: An R0 pilot container is restarting repeatedly
+              description: Inspect exit reasons, limits and sanitized logs before restarting the pilot.
+
+  - name: Capacity below threshold alerts for the synthetic volume only
+    interval: 1m
+    input_series:
+      - series: 'kubelet_volume_stats_available_bytes{namespace="bmycure4mm-r0",persistentvolumeclaim="r0-synthetic-state"}'
+        values: '14+0x18'
+      - series: 'kubelet_volume_stats_capacity_bytes{namespace="bmycure4mm-r0",persistentvolumeclaim="r0-synthetic-state"}'
+        values: '100+0x18'
+      - series: 'kubelet_volume_stats_available_bytes{namespace="bmycure4mm-r0",persistentvolumeclaim="r0-synthetic-backup"}'
+        values: '15+0x18'
+      - series: 'kubelet_volume_stats_capacity_bytes{namespace="bmycure4mm-r0",persistentvolumeclaim="r0-synthetic-backup"}'
+        values: '100+0x18'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: BmyCure4MMR0VolumeCapacity
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: BmyCure4MMR0VolumeCapacity
+        exp_alerts:
+          - exp_labels: {namespace: bmycure4mm-r0, persistentvolumeclaim: r0-synthetic-state, pilot: synthetic-r0, severity: warning}
+            exp_annotations:
+              summary: An R0 synthetic volume is below 15 percent free
+              description: Confirm retention and the latest verified backup before applying R0 storage changes.

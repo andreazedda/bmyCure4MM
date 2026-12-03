@@ -32,6 +32,22 @@ Fixture mail stays under the synthetic state root and needs no SMTP secret or po
 
 Il tunnel dedicato espone HTTPS fino al proxy del pilot e usa un certificato di origine verificato. Il servizio applicativo resta interno al cluster. La posta di collaudo usa indirizzi `example.test` e rimane nel volume sintetico. Chiudere richieste e attivazioni prima di pubblicare il nome DNS. L’ammissione di utenti esterni richiede il flusso di approvazione e la verifica della posta dedicata.
 
+### Monitoring rule verification
+
+Run the cases with `promtool` from the Prometheus version on the target. From the repository root, extract the rules and copy the fixtures to the same temporary directory.
+
+```sh
+r0_monitor_fixture=$(mktemp -d)
+yq 'select(.kind == "PrometheusRule") | .spec' deploy/r0/k8s/clusterlab-monitoring.yaml \
+  > "$r0_monitor_fixture/clusterlab-monitoring.rules.yaml"
+cp deploy/r0/k8s/clusterlab-monitoring.test.yaml "$r0_monitor_fixture/"
+promtool test rules "$r0_monitor_fixture/clusterlab-monitoring.test.yaml"
+```
+
+The fixtures check sustained failures, recovery, namespace scope and the free-space threshold. Confirm that the live Prometheus instance sees the corresponding R0 metrics. Record delivery and acknowledgement separately with the assigned operator using the approved incident route.
+
+I casi sintetici verificano guasti persistenti, rientro, perimetro del namespace e soglia dello spazio libero. Verificare che Prometheus riceva le metriche del pilot. Registrare separatamente consegna e presa in carico con il referente designato tramite il canale d’incidente approvato.
+
 ## Runtime checks and rollback
 
 Gunicorn binds to loopback in a one-replica pod. Nginx serves the image's collected static files and proxies application requests. It mounts the origin TLS Secret in tunnel mode. The database, media and backup volumes mount only in application or maintenance containers. The proxy supplies a fixed HTTPS indication to the loopback application. Use the existing owner-scoped report and CSV views for result access. Both direct media and legacy clinical entrypoints must return 404.
