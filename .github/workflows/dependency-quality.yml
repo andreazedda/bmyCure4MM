@@ -37,7 +37,7 @@ jobs:
       - run: uv run --frozen --extra chemistry python -m scripts.audit_dependencies
       - run: uv run --frozen --extra chemistry python manage.py check
       - run: uv run --frozen --extra chemistry python manage.py makemigrations --check --dry-run
-      - run: uv run --frozen --extra chemistry pytest -q tests/test_dependency_reproducibility.py
+      - run: uv run --frozen --extra chemistry pytest -q tests/test_dependency_reproducibility.py tests/test_settings_security.py
 
   core-without-chemistry:
     runs-on: ubuntu-latest
@@ -105,6 +105,7 @@ jobs:
       - run: uv sync --frozen --group screenshots
       - run: uv run --frozen python -m scripts.check_developer_atlas
       - run: uv run --frozen --group screenshots python manage.py test accounts.tests --noinput
+      - run: uv run --frozen --group screenshots sh scripts/check_r0_runtime.sh
       - run: uv run --frozen --group screenshots python manage.py test accounts.tests.browser_journey docs_viewer.tests.browser_audit --noinput
 
   required:

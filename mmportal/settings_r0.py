@@ -1,0 +1,47 @@
+"""Dedicated synthetic runtime. Start it with a new, private state volume."""
+
+import os
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+
+state_root_env = os.environ.get("BMY_R0_STATE_ROOT")
+if not state_root_env or not Path(state_root_env).is_absolute():
+    raise ImproperlyConfigured("BMY_R0_STATE_ROOT must identify an absolute path on a dedicated volume.")
+
+state_root = Path(state_root_env).resolve()
+source_root = Path(__file__).resolve().parent.parent
+if (
+    state_root == Path("/")
+    or state_root.is_relative_to(source_root)
+    or source_root.is_relative_to(state_root)
+):
+    raise ImproperlyConfigured("R0 state must be separate from the source checkout.")
+
+for setting, relative in {
+    "DJANGO_SQLITE_PATH": "db.sqlite3",
+    "DJANGO_MEDIA_ROOT": "media",
+    "DJANGO_LOGS_ROOT": "logs",
+}.items():
+    location = state_root / relative
+    if location.resolve() != location:
+        raise ImproperlyConfigured("R0 state paths cannot be symlinks.")
+    os.environ[setting] = str(location)
+
+os.environ["DJANGO_DEBUG"] = "0"
+
+from .settings import *  # noqa: E402,F403
+
+SYNTHETIC_RESEARCH_ONLY = True
+PREDLAB_V2 = False
+DATA_UPLOAD_MAX_MEMORY_SIZE = 16384
+
+# Each web process has its own cache, and no tasks can reach another deployment.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "bmy-r0"}}
+CELERY_BROKER_URL = "memory://"
+CELERY_RESULT_BACKEND = "cache+memory://"
+ACCOUNT_EMAIL_TASKS_ENABLED = False
+EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+EMAIL_FILE_PATH = state_root / "mail"
+if EMAIL_FILE_PATH.resolve() != EMAIL_FILE_PATH:
+    raise ImproperlyConfigured("R0 mail must stay in the dedicated state volume.")

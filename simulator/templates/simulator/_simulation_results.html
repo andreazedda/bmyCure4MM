@@ -26,6 +26,15 @@
             <span class="t-en">These outputs are model-generated summaries under the current parameter set and assumptions.</span>
             <span class="t-it">Questi output sono riepiloghi generati dal modello con il set di parametri e le ipotesi correnti.</span>
         </div>
+        {% if request.synthetic_research_only and attempt.artifacts.manifest %}
+            <details class="mb-3">
+                <summary><span class="t-en">How this result was produced</span><span class="t-it">Come è stato prodotto il risultato</span></summary>
+                <p class="small mt-2"><span class="t-en">This is one simulated trajectory. Uncertainty was not estimated. The private JSON export records the model source, inputs and file checksums.</span><span class="t-it">Questa è una singola traiettoria simulata. L’incertezza non è stata stimata. Il file JSON privato riporta il sorgente del modello, gli input e le impronte dei file.</span></p>
+                <p class="small"><span class="t-en">Model source</span><span class="t-it">Sorgente del modello</span> <code>{{ attempt.artifacts.manifest.source_sha }}</code></p>
+                <a class="t-en" href="{% url 'docs_viewer:view' path='docs/guides/mathematical_models_en.md' %}" target="_blank" rel="noopener">Model equations and assumptions</a>
+                <a class="t-it" href="{% url 'docs_viewer:view' path='docs/guides/mathematical_models.md' %}" target="_blank" rel="noopener">Equazioni e ipotesi del modello</a>
+            </details>
+        {% endif %}
 
         {% if summary %}
             <div class="alert alert-light border mt-2" role="alert">

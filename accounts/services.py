@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
@@ -19,6 +20,7 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from .models import (
+    SYNTHETIC_RESEARCH_GROUP,
     AccessPolicy,
     AuditEvent,
     Capability,
@@ -74,6 +76,16 @@ def require_manager(actor):
     if not usable(identity) or not identity.user.is_active or not (identity.is_owner or identity.is_approver):
         raise PermissionDenied
     return identity
+
+
+def can_use_synthetic_research(identity):
+    return bool(
+        usable(identity)
+        and identity.user.is_active
+        and not identity.user.is_staff
+        and not identity.user.is_superuser
+        and identity.user.groups.filter(name=SYNTHETIC_RESEARCH_GROUP).exists()
+    )
 
 
 def require_community(identity):
@@ -339,6 +351,10 @@ def decide_request(actor, identity_id, *, approve, days=14):
     identity.expires_at = timezone.now() + timedelta(days=days)
     identity.request_state = Identity.RequestState.APPROVED
     identity.save()
+    if getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False):
+        group, _ = Group.objects.get_or_create(name=SYNTHETIC_RESEARCH_GROUP)
+        user.groups.add(group)
+        audit("synthetic_research_granted", identity, actor)
     issue_capability(identity, "activate")
     audit("request_approved", identity, actor)
     return identity
@@ -374,6 +390,8 @@ def change_access(actor, identity_id, state):
     if identity.user_id:
         identity.user.is_active = False
         identity.user.save(update_fields=["is_active"])
+        if state == Identity.AccessState.REVOKED:
+            identity.user.groups.remove(*Group.objects.filter(name=SYNTHETIC_RESEARCH_GROUP))
     Capability.objects.filter(identity=identity, consumed_at=None).update(revoked_at=timezone.now())
     notify(
         identity,

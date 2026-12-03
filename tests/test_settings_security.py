@@ -1,102 +1,60 @@
-"""
-Tests for Django settings security requirements.
-
-Validates that the application properly enforces SECRET_KEY security.
-"""
+"""Exercise production settings imports in fresh processes."""
 
 import os
+import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import patch
-
-import django
-from django.core.exceptions import ImproperlyConfigured
 
 
 class SecretKeySecurityTests(TestCase):
-    """Test SECRET_KEY security validation."""
+    def load_settings(self, key: str | None) -> subprocess.CompletedProcess[str]:
+        with TemporaryDirectory() as state:
+            env = os.environ | {
+                "DJANGO_DEBUG": "0",
+                "DJANGO_SQLITE_PATH": str(Path(state) / "db.sqlite3"),
+                "DJANGO_MEDIA_ROOT": str(Path(state) / "media"),
+                "DJANGO_LOGS_ROOT": str(Path(state) / "logs"),
+            }
+            if key is None:
+                env.pop("DJANGO_SECRET_KEY", None)
+            else:
+                env["DJANGO_SECRET_KEY"] = key
+            return subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import os; from mmportal import settings; "
+                    "assert not settings.DEBUG; assert settings.SECRET_KEY == os.environ['DJANGO_SECRET_KEY']",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
 
-    def setUp(self):
-        """Set up test environment."""
-        # Store original environment
-        self.original_env = os.environ.copy()
-        
-    def tearDown(self):
-        """Restore original environment."""
-        os.environ.clear()
-        os.environ.update(self.original_env)
-        
-        # Clear Django settings module cache
-        if 'mmportal.settings' in sys.modules:
-            del sys.modules['mmportal.settings']
+    def assert_rejected(self, key: str | None, reason: str) -> None:
+        result = self.load_settings(key)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ImproperlyConfigured", result.stderr)
+        self.assertIn(reason, result.stderr)
 
     def test_missing_secret_key_raises_error(self):
-        """Test that missing DJANGO_SECRET_KEY raises ImproperlyConfigured."""
-        # Remove SECRET_KEY from environment
-        os.environ.pop('DJANGO_SECRET_KEY', None)
-        
-        with self.assertRaises(ImproperlyConfigured) as context:
-            import mmportal.settings
-            
-        self.assertIn('DJANGO_SECRET_KEY', str(context.exception))
-        self.assertIn('required', str(context.exception).lower())
+        self.assert_rejected(None, "DJANGO_SECRET_KEY environment variable is required")
+        self.assert_rejected(None, "get_random_secret_key")
 
-    def test_insecure_secret_key_raises_error(self):
-        """Test that SECRET_KEY containing 'insecure' raises ImproperlyConfigured."""
-        os.environ['DJANGO_SECRET_KEY'] = 'django-insecure-test-key'
-        
-        with self.assertRaises(ImproperlyConfigured) as context:
-            import mmportal.settings
-            
-        self.assertIn('insecure', str(context.exception).lower())
-
-    def test_default_secret_key_raises_error(self):
-        """Test that default SECRET_KEY values raise ImproperlyConfigured."""
-        default_keys = [
-            'django-insecure-please-change-me',
-            'your-secret-key-here-change-me-in-production',
-            'change-me',
-            'changeme',
-        ]
-        
-        for key in default_keys:
+    def test_insecure_secret_keys_raise_error(self):
+        for key in (
+            "django-insecure-test-key",
+            "django-insecure-please-change-me",
+            "your-secret-key-here-change-me-in-production",
+            "change-me",
+            "changeme",
+        ):
             with self.subTest(key=key):
-                os.environ['DJANGO_SECRET_KEY'] = key
-                
-                # Clear module cache
-                if 'mmportal.settings' in sys.modules:
-                    del sys.modules['mmportal.settings']
-                
-                with self.assertRaises(ImproperlyConfigured) as context:
-                    import mmportal.settings
-                    
-                self.assertIn('insecure', str(context.exception).lower())
+                self.assert_rejected(key, "insecure or default value")
 
     def test_valid_secret_key_succeeds(self):
-        """Test that a valid SECRET_KEY is accepted."""
-        # Generate a valid-looking key
-        os.environ['DJANGO_SECRET_KEY'] = 'django-valid-xh8$p9k#2m@5n!qwerty-random-key-12345'
-        
-        try:
-            import mmportal.settings
-            # If we get here, settings loaded successfully
-            self.assertTrue(True)
-        except ImproperlyConfigured:
-            self.fail("Valid SECRET_KEY should not raise ImproperlyConfigured")
-
-    def test_error_message_includes_generation_command(self):
-        """Test that error message includes SECRET_KEY generation instructions."""
-        os.environ.pop('DJANGO_SECRET_KEY', None)
-        
-        with self.assertRaises(ImproperlyConfigured) as context:
-            import mmportal.settings
-            
-        error_msg = str(context.exception)
-        self.assertIn('get_random_secret_key', error_msg)
-        self.assertIn('python -c', error_msg)
-
-
-if __name__ == '__main__':
-    import unittest
-    unittest.main()
+        result = self.load_settings("test-fixture-strong-key-7c81f0a2dd36")
+        self.assertEqual(result.returncode, 0, result.stderr)

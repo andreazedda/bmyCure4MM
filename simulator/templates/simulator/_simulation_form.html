@@ -143,7 +143,11 @@
                     {% include "simulator/_form_field.html" with field=form.time_horizon help_en=helptext_en|dict_get:'time_horizon' help_it=helptext_it|dict_get:'time_horizon' unit="days" help_slug="horizon_cohort" %}
                 </div>
                 <div class="col-12 col-md-6">
-                    {% include "simulator/_form_field.html" with field=form.cohort_size help_en=helptext_en|dict_get:'cohort_size' help_it=helptext_it|dict_get:'cohort_size' help_slug="horizon_cohort" %}
+                    {% if request.synthetic_research_only %}
+                        <p class="form-text"><span class="t-en">Each run generates one trajectory. Compare runs by changing an input and running the model again.</span><span class="t-it">Ogni esecuzione genera una traiettoria. Per confrontare i risultati, modifica un input ed esegui di nuovo il modello.</span></p>
+                    {% else %}
+                        {% include "simulator/_form_field.html" with field=form.cohort_size help_en=helptext_en|dict_get:'cohort_size' help_it=helptext_it|dict_get:'cohort_size' help_slug="horizon_cohort" %}
+                    {% endif %}
                 </div>
             </div>
         </fieldset>

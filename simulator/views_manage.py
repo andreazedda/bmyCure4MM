@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from urllib.parse import urlsplit
 from typing import Iterable, Any
@@ -31,7 +32,10 @@ from django.apps import apps
 
 from django.core.exceptions import PermissionDenied
 
+from accounts.models import AccessProfile
+from accounts.services import can_use_synthetic_research, rate_limit
 from mmportal.governance import EpistemicLabel, governance_metadata
+from twin_engine.run_manifest import canonical_sha256, file_sha256
 
 Regimen = apps.get_model("clinic", "Regimen")
 
@@ -42,6 +46,26 @@ from .presets import PRESETS
 
 
 embed_debug_logger = logging.getLogger("embed_debug")
+logger = logging.getLogger(__name__)
+
+
+class SimulationSlotBusy(Exception):
+    pass
+
+
+@contextmanager
+def synthetic_simulation_slot():
+    """One solver per dedicated media volume, with automatic release on process exit."""
+    from fcntl import LOCK_EX, LOCK_NB, flock
+
+    root = Path(settings.MEDIA_ROOT)
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".simulation.lock").open("a") as lock:
+        try:
+            flock(lock, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            raise SimulationSlotBusy from None
+        yield
 
 
 class EditorRequiredMixin(UserPassesTestMixin):
@@ -357,18 +381,32 @@ def simulate_scenario(request: HttpRequest, pk: int) -> HttpResponse:
         return response
 
     parameter_warnings = list(getattr(form, "warnings", []))
-    attempt = models.SimulationAttempt.objects.create(
-        scenario=scenario,
-        user=request.user,
-        parameters=form.cleaned_data,
-        cohort_size=form.cleaned_data.get("cohort_size", 1),
-        seed=form.cleaned_data.get("seed"),
-    )
+    synthetic_only = getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False)
     try:
-        attempt.run_model()
-    except Exception as exc:  # pragma: no cover - defensive guard for solver failures
-        attempt.delete()
-        return JsonResponse({"error": f"Simulation solver failed: {exc}"}, status=400)
+        with synthetic_simulation_slot() if synthetic_only else nullcontext():
+            if synthetic_only and not rate_limit("synthetic-run", request, str(request.user.pk)):
+                return JsonResponse({"error": "simulation_rate_limit"}, status=429)
+            attempt = models.SimulationAttempt.objects.create(
+                scenario=scenario,
+                user=request.user,
+                parameters=form.cleaned_data,
+                cohort_size=form.cleaned_data.get("cohort_size", 1),
+                seed=form.cleaned_data.get("seed"),
+            )
+            try:
+                attempt.run_model()
+            except Exception as exc:
+                attempt.delete()
+                if not synthetic_only:
+                    return JsonResponse({"error": f"Simulation solver failed: {exc}"}, status=400)
+                logger.warning("synthetic_solver_failed error_type=%s", type(exc).__name__)
+                return JsonResponse({"error": "simulation_failed"}, status=400)
+    except SimulationSlotBusy:
+        return JsonResponse({"error": "simulation_busy"}, status=503, headers={"Retry-After": "5"})
+    if synthetic_only:
+        current = AccessProfile.objects.select_related("user").filter(user=request.user).first()
+        if not can_use_synthetic_research(current) or request.session.get("access_version") != current.session_version:
+            raise PermissionDenied
 
     summary_warnings: list[str] = []
     healthy_loss = attempt.results_summary.get("healthy_loss")
@@ -415,14 +453,30 @@ def _attempt_artifact_path(attempt, kind: str) -> Path:
         relative = value.lstrip("/").removeprefix("media/")
     root = Path(settings.MEDIA_ROOT).resolve()
     path = (root / relative).resolve()
+    if getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False):
+        expected = {
+            "csv": root / "sim_data" / f"attempt_{attempt.pk}.csv",
+            "plot": root / "sim_plots" / f"attempt_{attempt.pk}.html",
+        }
+        if path != expected.get(kind):
+            raise Http404("Artifact unavailable")
     if not path.is_relative_to(root) or not path.is_file():
         raise Http404("Artifact unavailable")
+    manifest = artifacts.get("manifest")
+    if getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False) and manifest is not None:
+        hashes = manifest.get("file_sha256") if isinstance(manifest, dict) else None
+        if not isinstance(hashes, dict) or file_sha256(path) != hashes.get(kind):
+            raise Http404("Artifact unavailable")
     return path
 
 
 @login_required
 def export_attempt(request: HttpRequest, pk: int) -> HttpResponse:
-    attempt = get_object_or_404(models.SimulationAttempt, pk=pk)
+    synthetic_only = getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False)
+    queryset = models.SimulationAttempt.objects.all()
+    if synthetic_only:
+        queryset = queryset.filter(user=request.user)
+    attempt = get_object_or_404(queryset, pk=pk)
     if getattr(request, "access_profile", None) and not (request.access_profile.is_owner and request.user.is_staff) and attempt.user_id != request.user.pk:
         return HttpResponseForbidden("Not allowed")
     if attempt.user_id and attempt.user_id != request.user.id and not is_editor(request.user):
@@ -431,6 +485,8 @@ def export_attempt(request: HttpRequest, pk: int) -> HttpResponse:
         path = _attempt_artifact_path(attempt, "csv")
         response = FileResponse(path.open("rb"), as_attachment=True, filename=f"simulation-{attempt.pk}.csv", content_type="text/csv")
         response["Cache-Control"] = "no-store, private"
+        if synthetic_only:
+            response["Link"] = f'<{reverse("simulator:attempt_export", args=[pk])}>; rel="describedby"'
         return response
     payload = {
         "governance": governance_metadata(
@@ -446,6 +502,30 @@ def export_attempt(request: HttpRequest, pk: int) -> HttpResponse:
         "artifacts": attempt.artifacts,
         "seed": attempt.seed,
     }
+    if synthetic_only:
+        # Return application routes protected by ownership, never direct media paths.
+        downloads = {}
+        for kind, url in {
+            "csv": reverse("simulator:attempt_export", args=[pk]) + "?format=csv",
+            "plot": reverse("simulator:attempt_plot_embed", args=[pk]),
+        }.items():
+            try:
+                _attempt_artifact_path(attempt, kind)
+            except Http404:
+                continue
+            downloads[kind] = url
+        payload["results"] = downloads
+        payload["artifacts"] = downloads
+        manifest = attempt.artifacts.get("manifest")
+        if isinstance(manifest, dict) and (
+            canonical_sha256(attempt.parameters) == manifest.get("input_sha256")
+            and canonical_sha256(attempt.results_summary) == manifest.get("summary_sha256")
+        ):
+            payload["provenance"] = manifest
+            payload["governance"]["model_version"] = manifest.get("source_sha", "UNAVAILABLE")
+        else:
+            payload["provenance"] = {"status": "UNAVAILABLE", "uncertainty": "NOT_ESTIMATED"}
+            payload["governance"]["model_version"] = "UNAVAILABLE"
     return JsonResponse(payload)
 
 
@@ -459,7 +539,10 @@ def attempt_plot_embed(request: HttpRequest, pk: int) -> HttpResponse:
     It also forces a stable height so the plot doesn't collapse to 0px in iframes.
     """
 
-    attempt = get_object_or_404(models.SimulationAttempt, pk=pk)
+    queryset = models.SimulationAttempt.objects.all()
+    if getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False):
+        queryset = queryset.filter(user=request.user)
+    attempt = get_object_or_404(queryset, pk=pk)
     if getattr(request, "access_profile", None) and not (request.access_profile.is_owner and request.user.is_staff) and attempt.user_id != request.user.pk:
         return HttpResponseForbidden("Not allowed")
     if attempt.user_id and attempt.user_id != request.user.id and not is_editor(request.user):

@@ -4,6 +4,8 @@ site_url: https://andreazedda.github.io/bmyCure4MM/
 repo_url: https://github.com/andreazedda/bmyCure4MM
 repo_name: andreazedda/bmyCure4MM
 edit_uri: edit/master/docs/
+exclude_docs: |
+  /execution/**
 
 nav:
   - Home: index.md
@@ -60,6 +62,8 @@ nav:
           - ChemTools: reference/apps/chemtools.md
           - Docs Viewer: reference/apps/docs_viewer.md
   - Learning:
+      - Synthetic Research Access — EN: en/synthetic_research_access.md
+      - Accesso alla ricerca sintetica — IT: it/accesso_ricerca_sintetica.md
       - Learning Path: guides/learning_path.md
       - Glossary: guides/glossary.md
       - Simulator KPIs: guides/simulator_kpis.md

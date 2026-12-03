@@ -36,8 +36,8 @@ urlpatterns = [
     path("api/ux/audit/", ux_audit, name="api_ux_audit"),
     path("api/design-report/", design_report, name="api_design_report"),
     path("api/chem/", include("chemtools.api")),
-    path("healthz/", lambda request: JsonResponse({"ok": True})),
+    path("healthz/", lambda request: JsonResponse({"ok": True}), name="healthz"),
 ]
 
-if settings.DEBUG:
+if settings.DEBUG and not getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False):
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

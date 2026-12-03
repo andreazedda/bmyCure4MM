@@ -39,6 +39,8 @@ def is_safe_path(path: str) -> bool:
     """
     # Normalize path
     normalized = os.path.normpath(path)
+    if normalized.startswith('docs/execution/'):
+        return False
     
     # Check for path traversal
     if '..' in normalized or normalized.startswith('/') or Path(normalized).suffix.lower() not in {'.md', '.markdown'}:
@@ -58,6 +60,8 @@ def is_safe_path(path: str) -> bool:
     try:
         resolved = Path(full_path).resolve().relative_to(Path(settings.BASE_DIR).resolve()).as_posix()
     except (OSError, RuntimeError, ValueError):
+        return False
+    if resolved.startswith('docs/execution/'):
         return False
     if Path(resolved).suffix.lower() not in {'.md', '.markdown'} or not any(
         (resolved.startswith(allowed_path) if allowed_path.endswith('/') else resolved == allowed_path)

@@ -6,6 +6,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+SYNTHETIC_RESEARCH_GROUP = "bmyCure4MM: synthetic research"
+
 
 class AccessPolicy(models.Model):
     # This seeded singleton is the common lock for admissions and lifecycle changes.
