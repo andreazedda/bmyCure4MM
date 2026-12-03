@@ -126,13 +126,19 @@
         <div class="alert alert-secondary py-2" role="note" data-testid="intended-use-banner">
             <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
                 <div class="small">
-                    <strong>{{ governance.intended_use_level }}</strong> ·
+                    {% if request.synthetic_research_only %}
+                    <strong><span class="t-en">E1 exploratory research</span><span class="t-it">Ricerca esplorativa E1</span></strong> ·
+                    {% else %}<strong>{{ governance.intended_use_level }}</strong> ·{% endif %}
                     <span class="t-en">Research only · no clinical or dosing decisions. Use synthetic data.</span>
                     <span class="t-it">Solo ricerca · nessuna decisione clinica o di dose. Usa dati sintetici.</span>
                 </div>
                 <div class="small text-nowrap">
+                    {% if request.synthetic_research_only %}
+                    <span class="badge bg-secondary"><span class="t-en">Synthetic scenarios</span><span class="t-it">Scenari sintetici</span></span>
+                    {% else %}
                     <span class="badge bg-secondary">{{ governance.epistemic_label }}</span>
                     <span class="badge bg-dark">{{ governance.model_version }}</span>
+                    {% endif %}
                 </div>
             </div>
         </div>
