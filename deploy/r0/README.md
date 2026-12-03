@@ -4,7 +4,7 @@ This deployment exercises the R0 account and research workflow with invented sce
 
 ## Start from a reviewed commit
 
-Run the following from the repository root with Docker and the Compose extension. The supported Linux image uses `amd64`, as specified by `uv.lock`. Use a fresh project name and credentials for each run. Keep the environment file outside the source checkout or let the current shell carry the variables.
+Run the following from the repository root with Docker and the Compose extension. The supported Linux image uses `amd64`, as specified by `uv.lock`. Use a fresh project name and credentials for each independent run. Keep the environment file outside the source checkout or let the current shell carry the variables. The candidate rejects clinical import, case processing and demo-patient commands before opening the input files.
 
 ```sh
 r0_sha=$(git rev-parse HEAD)
@@ -14,7 +14,7 @@ export BMY_R0_IMAGE="bmycure4mm:r0-$r0_sha"
 docker build --platform linux/amd64 --build-arg "BMY_SOURCE_SHA=$r0_sha" -t "$BMY_R0_IMAGE" "$r0_build"
 export BMY_R0_SECRET_KEY=$(uv run --frozen python -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())')
 export BMY_R0_MAIL_KEY=$(uv run --frozen python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
-docker compose -f deploy/r0/compose.yaml up -d --wait
+docker compose -f deploy/r0/compose.yaml up -d --wait --wait-timeout 180
 docker compose -f deploy/r0/compose.yaml exec web python -m django verify_r0_state --restore-check
 ```
 
@@ -23,3 +23,5 @@ Open the [loopback catalogue](http://127.0.0.1:8766/sim/). New installations sta
 ## Evidence required before external access
 
 Compare the verified source SHA to the immutable image digest and the running instance. Verify volume identity, ingress rules, credentials and SMTP isolation on the approved target. Run access, privacy, rollback and restore checks there using fresh synthetic state. Confirm backup scope and retention. The local runserver is intended for loopback testing. A target deployment needs its own production server, TLS ingress, mail transport, file storage and capacity verification. The existing k3s release scripts operate on existing storage and are separate from this candidate.
+
+The bilingual research access guides are served by the application documentation viewer because they link to its local catalogue and registration routes. The static documentation build continues to publish the general model and governance references.

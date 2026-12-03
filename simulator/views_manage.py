@@ -33,13 +33,14 @@ from django.apps import apps
 from django.core.exceptions import PermissionDenied
 
 from accounts.models import AccessProfile
-from accounts.services import can_use_synthetic_research, rate_limit
+from accounts.services import audit, can_use_synthetic_research, rate_limit
 from mmportal.governance import EpistemicLabel, governance_metadata
 from twin_engine.run_manifest import canonical_sha256, file_sha256
 
 Regimen = apps.get_model("clinic", "Regimen")
 
 from . import explain, forms, models, optim
+from .models_simulation import SimulationTimedOut
 from .pharmaco import registry as pharmaco_registry
 from .permissions import is_editor
 from .presets import PRESETS
@@ -396,11 +397,17 @@ def simulate_scenario(request: HttpRequest, pk: int) -> HttpResponse:
             try:
                 attempt.run_model()
             except Exception as exc:
-                attempt.delete()
                 if not synthetic_only:
+                    attempt.delete()
                     return JsonResponse({"error": f"Simulation solver failed: {exc}"}, status=400)
-                logger.warning("synthetic_solver_failed error_type=%s", type(exc).__name__)
-                return JsonResponse({"error": "simulation_failed"}, status=400)
+                code = "simulation_timeout" if isinstance(exc, SimulationTimedOut) else "simulation_failed"
+                attempt.results = {}
+                attempt.results_summary = {}
+                attempt.artifacts = {"status": "FAILED", "error": code}
+                attempt.save(update_fields=["artifacts", "results", "results_summary"])
+                audit("synthetic_run_failed", request.access_profile, request.user, code=code)
+                logger.warning("synthetic_solver_failed attempt_id=%s error_type=%s", attempt.pk, type(exc).__name__)
+                return JsonResponse({"error": code}, status=504 if code == "simulation_timeout" else 400)
     except SimulationSlotBusy:
         return JsonResponse({"error": "simulation_busy"}, status=503, headers={"Retry-After": "5"})
     if synthetic_only:
@@ -475,7 +482,7 @@ def export_attempt(request: HttpRequest, pk: int) -> HttpResponse:
     synthetic_only = getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False)
     queryset = models.SimulationAttempt.objects.all()
     if synthetic_only:
-        queryset = queryset.filter(user=request.user)
+        queryset = queryset.filter(user=request.user).exclude(results_summary={})
     attempt = get_object_or_404(queryset, pk=pk)
     if getattr(request, "access_profile", None) and not (request.access_profile.is_owner and request.user.is_staff) and attempt.user_id != request.user.pk:
         return HttpResponseForbidden("Not allowed")
@@ -541,7 +548,7 @@ def attempt_plot_embed(request: HttpRequest, pk: int) -> HttpResponse:
 
     queryset = models.SimulationAttempt.objects.all()
     if getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False):
-        queryset = queryset.filter(user=request.user)
+        queryset = queryset.filter(user=request.user).exclude(results_summary={})
     attempt = get_object_or_404(queryset, pk=pk)
     if getattr(request, "access_profile", None) and not (request.access_profile.is_owner and request.user.is_staff) and attempt.user_id != request.user.pk:
         return HttpResponseForbidden("Not allowed")

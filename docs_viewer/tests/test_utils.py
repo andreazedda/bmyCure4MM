@@ -183,6 +183,13 @@ class TestGetAllowedPaths:
 
 
 class ReferenceRenderingTests(SimpleTestCase):
+    def test_application_links_are_validated_as_routes(self):
+        self.assertEqual(validate_markdown_links('[Catalogue](/sim/)', 'README.md'), [])
+        self.assertEqual(
+            validate_markdown_links('[Old](/missing/) and [Missing doc](/docs/view/docs/absent.md)', 'README.md'),
+            ['Broken link: [Old](/missing/)', 'Broken link: [Missing doc](/docs/view/docs/absent.md)'],
+        )
+
     def test_math_figures_links_and_admonitions_use_existing_public_assets(self):
         source = "docs/guides/mathematical_models_en.md"
         content = Path(settings.BASE_DIR, source).read_text()

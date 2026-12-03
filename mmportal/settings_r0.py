@@ -35,6 +35,7 @@ from .settings import *  # noqa: E402,F403
 SYNTHETIC_RESEARCH_ONLY = True
 PREDLAB_V2 = False
 DATA_UPLOAD_MAX_MEMORY_SIZE = 16384
+SYNTHETIC_SOLVER_TIMEOUT_SECONDS = 30
 
 # Each web process has its own cache, and no tasks can reach another deployment.
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "bmy-r0"}}

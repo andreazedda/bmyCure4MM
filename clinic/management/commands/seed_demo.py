@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import datetime
 
-from django.core.management.base import BaseCommand
-
 from clinic import models
+from mmportal.management.clinical_command import ClinicalCommand
 
 
-class Command(BaseCommand):
+class Command(ClinicalCommand):
     help = "Seed demo patients and regimens for quick testing."
 
     def handle(self, *args, **options):

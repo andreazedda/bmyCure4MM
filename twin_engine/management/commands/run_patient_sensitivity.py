@@ -2,15 +2,17 @@ from __future__ import annotations
 
 import json
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 
 from clinic.models import Patient
 from twin_engine.management.commands.run_patient_uncertainty import _latest_runs_by_label
 from twin_engine.provenance import record_simulation_metadata
 from twin_engine.sensitivity import run_counterfactual_sensitivity
 
+from mmportal.management.clinical_command import ClinicalCommand
 
-class Command(BaseCommand):
+
+class Command(ClinicalCommand):
     help = "Run one-at-a-time sensitivity diagnostics for the latest completed scenarios of a patient."
 
     def add_arguments(self, parser):

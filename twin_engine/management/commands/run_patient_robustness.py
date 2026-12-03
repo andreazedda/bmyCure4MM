@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 
 from clinic.models import Patient
 from twin_engine.management.commands.run_patient_uncertainty import _latest_runs_by_label
@@ -10,8 +10,10 @@ from twin_engine.provenance import record_simulation_metadata
 from twin_engine.robustness import compute_robust_scenario_ranking
 from twin_engine.state_model import get_current_twin_state
 
+from mmportal.management.clinical_command import ClinicalCommand
 
-class Command(BaseCommand):
+
+class Command(ClinicalCommand):
     help = "Compute robust scenario ranking from stored uncertainty summaries."
 
     def add_arguments(self, parser):

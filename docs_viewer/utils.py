@@ -11,6 +11,7 @@ import markdown
 from markdown.extensions import Extension
 from markdown.treeprocessors import Treeprocessor
 from django.templatetags.static import static
+from django.urls import Resolver404, resolve
 from urllib.parse import urlsplit, urlunsplit, unquote, quote
 import yaml
 from pymdownx.superfences import fence_div_format
@@ -287,10 +288,21 @@ def validate_markdown_links(content: str, base_path: str) -> List[str]:
         parts = urlsplit(link_url)
         if parts.scheme or parts.netloc or not parts.path:
             continue
+
+        path = unquote(parts.path)
+        if parts.path.startswith('/'):
+            try:
+                route = resolve(path)
+            except Resolver404:
+                errors.append(f"Broken link: [{link_text}]({link_url})")
+            else:
+                if route.view_name in {'docs_viewer:view', 'docs_viewer:raw'} and not is_safe_path(route.kwargs['path']):
+                    errors.append(f"Broken link: [{link_text}]({link_url})")
+            continue
         
         # Resolve relative link
         link_path = os.path.normpath(
-            os.path.join(os.path.dirname(base_path), unquote(parts.path))
+            os.path.join(os.path.dirname(base_path), path)
         )
         full_path = os.path.join(base_dir, link_path)
         

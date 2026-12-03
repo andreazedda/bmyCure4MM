@@ -543,6 +543,14 @@
 
     document.body.addEventListener('htmx:responseError', (event) => {
         if (event.detail && event.detail.target && event.detail.target.id === 'simulation-results') {
+            if (event.detail.xhr.status === 504) {
+                setStatus(
+                    'The simulation exceeded its time limit. Try a shorter model window.',
+                    'La simulazione ha superato il tempo disponibile. Prova con una finestra temporale più breve.',
+                    'alert-warning'
+                );
+                return;
+            }
             if ([429, 503].includes(event.detail.xhr.status)) {
                 const busy = event.detail.xhr.status === 503;
                 setStatus(

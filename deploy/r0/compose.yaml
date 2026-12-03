@@ -3,6 +3,7 @@ name: bmycure4mm-r0-local
 services:
   web:
     image: ${BMY_R0_IMAGE:?Set the locally verified candidate image}
+    platform: linux/amd64
     command:
       - sh
       - -ec
@@ -39,11 +40,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
-      start_period: 30s
+      start_period: 90s
 
 networks:
-  synthetic:
-    internal: true
+  synthetic: {}
 
 volumes:
   synthetic-state:

@@ -5,6 +5,7 @@ import logging
 import os
 import re
 from pathlib import Path
+from time import monotonic
 
 from django.conf import settings
 from django.db import models
@@ -546,7 +547,11 @@ class SimulationAttempt(models.Model):
             immune_compromise_index=immune_index,
             dose_functions=dose_functions,
         )
-        trajectory = model.simulate()
+        if synthetic_only:
+            timeout = getattr(settings, "SYNTHETIC_SOLVER_TIMEOUT_SECONDS", 30)
+            trajectory = model.simulate(deadline=monotonic() + timeout)
+        else:
+            trajectory = model.simulate()
 
         baseline_summary = _summarize_trajectory(
             df=trajectory,

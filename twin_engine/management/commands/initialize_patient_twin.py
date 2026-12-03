@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import json
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 
 from clinic.models import Assessment, Patient
 from twin_engine.state_model import initialize_from_assessment, preview_state_from_assessment
 
+from mmportal.management.clinical_command import ClinicalCommand
 
-class Command(BaseCommand):
+
+class Command(ClinicalCommand):
     help = "Initialize a persisted research twin state from a patient assessment."
 
     def add_arguments(self, parser):

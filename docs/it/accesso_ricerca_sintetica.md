@@ -34,7 +34,7 @@ flowchart LR
 
 ## Come leggere i risultati
 
-L’asse orizzontale rappresenta il tempo simulato in giorni. Il grafico e la tabella descrivono l’andamento del modello con gli input scelti. Ogni esecuzione produce una sola traiettoria. Il risultato indica che l’incertezza non è stata stimata. Il file JSON riporta il sorgente del modello e le impronte di input, riepilogo e file. Per confrontare le esecuzioni, varia un input entro l’intervallo indicato. Se una simulazione è già in corso o hai raggiunto il limite orario, attendi prima di riprovare.
+L’asse orizzontale rappresenta il tempo simulato in giorni. Il grafico e la tabella descrivono l’andamento del modello con gli input scelti. Ogni esecuzione produce una sola traiettoria. Il risultato indica che l’incertezza non è stata stimata. Il file JSON riporta il sorgente del modello e le impronte di input, riepilogo e file. Per confrontare le esecuzioni, varia un input entro l’intervallo indicato. Se una simulazione è già in corso o hai raggiunto il limite orario, attendi prima di riprovare. Se il calcolo supera il tempo disponibile, prova una finestra temporale più breve.
 
 ## Approfondimento scientifico
 

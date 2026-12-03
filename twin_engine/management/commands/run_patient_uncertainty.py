@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 
 from clinic.models import Patient
 from twin_engine.models import CounterfactualRun
@@ -18,8 +18,10 @@ def _latest_runs_by_label(patient) -> list[CounterfactualRun]:
         latest.setdefault(label, run)
     return list(latest.values())
 
+from mmportal.management.clinical_command import ClinicalCommand
 
-class Command(BaseCommand):
+
+class Command(ClinicalCommand):
     help = "Run scenario uncertainty diagnostics for the latest completed scenarios of a patient."
 
     def add_arguments(self, parser):

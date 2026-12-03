@@ -2,6 +2,7 @@ import re
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -13,6 +14,7 @@ from accounts.models import SYNTHETIC_RESEARCH_GROUP, AccessProfile, AuditEvent
 from clinic.models import Assessment, Patient
 from simulator.models import Scenario, SimulationAttempt
 from simulator.views_manage import synthetic_simulation_slot
+from twin_engine.research_dataset_import import DatasetImportError, import_dataset, load_dataset_bundle
 
 from .helpers import TEST_SETTINGS, LifecycleMixin, token_for
 
@@ -128,8 +130,12 @@ class SyntheticResearchTests(LifecycleMixin, TestCase):
     def test_artifacts_belong_to_run_and_revocation_applies_to_bookmarks(self):
         foreign = self.make_member("other-researcher@example.test")
         self.sign_in(self.researcher)
-        own_attempt = SimulationAttempt.objects.create(scenario=self.scenario, user=self.researcher.user)
-        other_attempt = SimulationAttempt.objects.create(scenario=self.scenario, user=foreign.user)
+        own_attempt = SimulationAttempt.objects.create(
+            scenario=self.scenario, user=self.researcher.user, results_summary={"tumor_reduction": 0.2}
+        )
+        other_attempt = SimulationAttempt.objects.create(
+            scenario=self.scenario, user=foreign.user, results_summary={"tumor_reduction": 0.3}
+        )
         with TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
             root = Path(tmp)
             data = root / "sim_data"
@@ -227,6 +233,29 @@ class SyntheticResearchTests(LifecycleMixin, TestCase):
             self.assertEqual(self.client.post(url, data).status_code, 429)
             self.assertEqual(SimulationAttempt.objects.count(), 1)
 
+            with (
+                override_settings(SYNTHETIC_SOLVER_TIMEOUT_SECONDS=0),
+                patch("simulator.views_manage.rate_limit", return_value=True),
+            ):
+                response = self.client.post(url, data)
+            self.assertEqual(response.status_code, 504)
+            self.assertEqual(response.json(), {"error": "simulation_timeout"})
+            failed = SimulationAttempt.objects.exclude(pk=attempt.pk).get()
+            self.assertEqual(failed.artifacts["status"], "FAILED")
+            self.assertEqual(self.client.get(f"/sim/attempts/{failed.pk}/export/").status_code, 404)
+
     def test_database_check_stops_on_clinical_fixture(self):
         with self.assertRaisesMessage(CommandError, "R0 database contains clinical records."):
             call_command("verify_r0_state")
+
+    def test_clinical_commands_and_importer_stop_before_input_access(self):
+        for command in ("import_research_dataset", "backfill_research_structured_data"):
+            with self.assertRaisesMessage(CommandError, "Clinical operations are unavailable"):
+                call_command(command, patient_id=self.patient.pk, dataset="unused.json", dry_run=True)
+        with self.assertRaisesMessage(CommandError, "Clinical operations are unavailable"):
+            call_command("seed_demo")
+        with self.assertRaisesMessage(DatasetImportError, "Clinical operations are unavailable"):
+            load_dataset_bundle("unused.json")
+        with self.assertRaisesMessage(DatasetImportError, "Clinical operations are unavailable"):
+            import_dataset(self.patient, {}, dry_run=False)
+        self.assertEqual(Patient.objects.count(), 1)
