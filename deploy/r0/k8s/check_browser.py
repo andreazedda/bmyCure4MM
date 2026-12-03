@@ -2,12 +2,13 @@
 
 import argparse
 import io
+import ipaddress
 import json
 import os
 import secrets
 import subprocess
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import pyotp
 import zxingcpp
@@ -66,7 +67,14 @@ def set_password(page, url, password):
     assert "#" not in page.url
     page.get_by_label("Password", exact=True).fill(password)
     page.get_by_label("Password confirm", exact=True).fill(password)
-    page.get_by_role("button", name="Save password").click()
+    form_path = urlsplit(url).path
+    with page.expect_response(
+        lambda response: response.request.method == "POST" and urlsplit(response.url).path == form_path
+    ) as submitted:
+        page.get_by_role("button", name="Save password").click()
+    assert submitted.value.status == 302, (
+        f"Password form posted HTTP {submitted.value.status}; page title {page.title()!r}"
+    )
     expect(page.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
 
 
@@ -109,10 +117,13 @@ def guide(browser):
 def run_scenario(page, dose, horizon=30):
     page.goto(ORIGIN + "/learn/")
     page.get_by_role("link", name="Synthetic model exploration", exact=False).click()
-    if not page.locator("#simulateScenarioPanel").is_visible():
-        page.get_by_role("link", name="Open simulation form", exact=True).click()
+    field = page.locator('[name="lenalidomide_dose"]')
+    if not field.is_visible():
+        toggle = page.get_by_role("link", name="Open simulation form", exact=True)
+        toggle.click()
+        expect(field).to_be_visible(timeout=7000)
     expect(page.locator('[name="twin_assessment_id"]')).to_have_count(0)
-    page.locator('[name="lenalidomide_dose"]').fill(str(dose))
+    field.fill(str(dose))
     page.locator('[name="time_horizon"]').fill(str(horizon))
     with page.expect_response(lambda r: "/simulate/" in r.url and r.request.method == "POST") as response:
         page.get_by_role("button", name="Run simulation", exact=True).click()
@@ -128,6 +139,17 @@ def run_scenario(page, dose, horizon=30):
     return links, response.value.request.timing
 
 
+def browser_get(page, url):
+    # Chromium uses the private resolver rule. The Playwright API client uses the system resolver.
+    return page.evaluate(
+        """async url => {
+            const response = await fetch(url, {redirect: 'manual', cache: 'no-store'});
+            return {status: response.status, type: response.headers.get('content-type'), text: await response.text()};
+        }""",
+        url,
+    )
+
+
 def artifacts(page, links, source):
     plot = page.context.new_page()
     assert plot.goto(links["plot"]).status == 200
@@ -139,19 +161,29 @@ def artifacts(page, links, source):
     expect(report.locator("body")).to_contain_text(source)
     assert report.pdf(format="A4").startswith(b"%PDF-")
     report.close()
-    response = page.request.get(links["csv"])
-    assert response.status == 200 and "text/csv" in response.headers["content-type"]
-    return response.body()
+    response = browser_get(page, links["csv"])
+    assert response["status"] == 200 and "text/csv" in response["type"]
+    return response["text"]
 
 
 def private_lifecycle(browser, args):
     # This admission window is only safe on the private forward before DNS exposure.
     assert subprocess.check_output(["dig", "+short", HOST], text=True, timeout=7).strip() == ""
-    owner = browser.new_page()
+    owner = browser.new_context().new_page()
     password = secrets.token_urlsafe(27)
     participant_password = secrets.token_urlsafe(27)
     run_id = secrets.token_hex(4)
     pilot_python("from accounts.services import bootstrap_owner\nbootstrap_owner()\n")
+    if args.recover_fixture_owner:
+        pilot_python(
+            "from django.core.management import call_command\n"
+            "from accounts.models import AccessProfile\n"
+            "from accounts.services import change_access\n"
+            "owner = AccessProfile.objects.get(is_owner=True)\n"
+            "for previous in AccessProfile.objects.filter(email__startswith='target-', email__endswith='@example.test', access_state='ACTIVE'):\n"
+            "    change_access(owner.user, previous.pk, AccessProfile.AccessState.REVOKED)\n"
+            "call_command('recover_platform_owner', revoke_and_reissue=True, reset_authenticator=True)\n"
+        )
     set_password(owner, mail_link(OWNER, "/owner/activate/"), password)
     login(owner, OWNER, password)
     owner.goto(ORIGIN + "/manage/access-requests/")
@@ -168,7 +200,7 @@ def private_lifecycle(browser, args):
     try:
         for index, width in enumerate((1440, 390)):
             email = f"target-{run_id}-{index}@example.test"
-            page = browser.new_page(viewport={"width": width, "height": 900})
+            page = browser.new_context(viewport={"width": width, "height": 900}).new_page()
             page.goto(ORIGIN + "/access/request/")
             page.keyboard.press("Tab")
             expect(page.locator(".skip-link")).to_be_focused()
@@ -199,12 +231,12 @@ def private_lifecycle(browser, args):
     first_csv = artifacts(first, first_links, args.source)
     second_links, second_timing = run_scenario(first, 25)
     assert artifacts(first, second_links, args.source) != first_csv
-    assert all(second.request.get(url).status == 404 for url in first_links.values())
+    assert all(browser_get(second, url)["status"] == 404 for url in first_links.values())
     owner.reload()
     owner.locator("article[data-access-request]").filter(has_text=participants[1][1]).get_by_role(
         "button", name="Revoke", exact=True
     ).click()
-    assert second.request.get(ORIGIN + "/sim/getting-started/", max_redirects=0).status in {302, 403}
+    assert browser_get(second, ORIGIN + "/sim/getting-started/")["status"] in {0, 403}
     logout(first)
     with os.fdopen(os.open(args.handoff, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as stream:
         json.dump({"email": participants[0][1], "password": participant_password}, stream)
@@ -221,26 +253,64 @@ def main():
     parser.add_argument("--handoff", type=Path, required=True)
     parser.add_argument("--private-port", type=int)
     parser.add_argument("--origin-spki")
+    parser.add_argument(
+        "--public-ip",
+        type=ipaddress.IPv4Address,
+        help="Use an authoritative IPv4 answer during local DNS propagation.",
+    )
+    parser.add_argument(
+        "--recover-fixture-owner",
+        action="store_true",
+        help="Recover the private synthetic owner after a failed fixture run.",
+    )
+    parser.add_argument(
+        "--recover-fixture-participant",
+        action="store_true",
+        help="Reset the password of the latest active synthetic probe participant.",
+    )
     args = parser.parse_args()
     if bool(args.private_port) != bool(args.origin_spki):
         parser.error("The private forward requires the R0 certificate SPKI.")
+    if args.private_port and args.public_ip:
+        parser.error("Choose the private forward or public DNS override.")
+    if args.recover_fixture_owner and not args.private_port:
+        parser.error("Synthetic owner recovery requires the private forward before DNS exposure.")
     flags = []
     if args.private_port:
         flags = [
             f"--host-resolver-rules=MAP {HOST} 127.0.0.1:{args.private_port}",
             f"--ignore-certificate-errors-spki-list={args.origin_spki}",
         ]
+    elif args.public_ip:
+        flags = [f"--host-resolver-rules=MAP {HOST} {args.public_ip}"]
     with sync_playwright() as playwright, playwright.chromium.launch(args=flags) as browser:
         if args.private_port:
             private_lifecycle(browser, args)
         else:
-            page = browser.new_page()
+            page = browser.new_context().new_page()
+            if args.recover_fixture_participant:
+                email = pilot_python(
+                    "from accounts.models import AccessProfile\n"
+                    "from accounts.services import issue_capability\n"
+                    "assert AccessPolicy.objects.values_list('requests_open', 'activations_open').get() == (False, False)\n"
+                    "profile = AccessProfile.objects.filter(email__startswith='target-', email__endswith='@example.test', access_state='ACTIVE', is_owner=False).latest('created_at')\n"
+                    "issue_capability(profile, 'reset')\nprint(profile.email)\n"
+                )
+                password = secrets.token_urlsafe(27)
+                set_password(page, mail_link(email, "/password/reset/confirm/"), password)
+                with os.fdopen(
+                    os.open(args.handoff, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w"
+                ) as stream:
+                    json.dump({"email": email, "password": password}, stream)
             creds = json.loads(args.handoff.read_text())
             login(page, creds["email"], creds["password"])
-            links, _ = run_scenario(page, 25)
+            links, timings = run_scenario(page, 25, horizon=365)
             artifacts(page, links, args.source)
             logout(page)
-            print("R0_TARGET_EDGE_AUTHENTICATED_REPORT=PASS", flush=True)
+            print(
+                f"R0_TARGET_EDGE_AUTHENTICATED_REPORT=PASS horizon=365 run_ms={timings['responseEnd']:.0f}",
+                flush=True,
+            )
         guide(browser)
 
 
