@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 from pathlib import Path
+from time import monotonic
 
 from django.conf import settings
 from django.db import models
@@ -337,6 +340,13 @@ class SimulationAttempt(models.Model):
         twin_payload: dict[str, float] = {}
         twin_assessment = None
 
+        synthetic_only = getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False)
+        if synthetic_only:
+            if any(resolved_params.get(key) for key in ("use_twin", "twin_assessment_id", "assessment_id")):
+                raise ValueError("Patient context is unavailable in the synthetic runtime.")
+            if self.cohort_size != 1 or resolved_params.get("cohort_size", 1) != 1:
+                raise ValueError("The synthetic runtime supports one trajectory per run.")
+
         use_predlab = getattr(settings, "PREDLAB_V2", False)
         use_twin = resolved_params.get("use_twin", True)
         twin_mode = (resolved_params.get("twin_biology_mode") or "auto").strip().lower()
@@ -537,7 +547,11 @@ class SimulationAttempt(models.Model):
             immune_compromise_index=immune_index,
             dose_functions=dose_functions,
         )
-        trajectory = model.simulate()
+        if synthetic_only:
+            timeout = getattr(settings, "SYNTHETIC_SOLVER_TIMEOUT_SECONDS", 30)
+            trajectory = model.simulate(deadline=monotonic() + timeout)
+        else:
+            trajectory = model.simulate()
 
         baseline_summary = _summarize_trajectory(
             df=trajectory,
@@ -735,6 +749,21 @@ class SimulationAttempt(models.Model):
         artifacts = {key: value for key, value in result_payload.items() if key != "generated_at"}
         if self.seed is not None:
             artifacts["seed"] = self.seed
+        if synthetic_only:
+            from twin_engine.run_manifest import canonical_sha256, dependency_lock_sha256, file_sha256
+
+            source = os.environ.get("BMY_SOURCE_SHA", "")
+            artifacts["manifest"] = {
+                "version": "synthetic-simulation-v1",
+                "model_entry_point": "simulator.models_simulation.MathematicalModel",
+                "source_sha": source if re.fullmatch(r"[0-9a-f]{40}", source) else "UNAVAILABLE",
+                "dependency_lock_sha256": dependency_lock_sha256(),
+                "input_sha256": canonical_sha256(self.parameters),
+                "summary_sha256": canonical_sha256(summary),
+                "seed": self.seed,
+                "uncertainty": "NOT_ESTIMATED",
+                "file_sha256": {"csv": file_sha256(csv_path), "plot": file_sha256(plot_path)},
+            }
         self.artifacts = artifacts
         self.save(update_fields=["results", "results_summary", "artifacts"])
         return summary

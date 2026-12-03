@@ -4,6 +4,10 @@ site_url: https://andreazedda.github.io/bmyCure4MM/
 repo_url: https://github.com/andreazedda/bmyCure4MM
 repo_name: andreazedda/bmyCure4MM
 edit_uri: edit/master/docs/
+exclude_docs: |
+  /execution/**
+  /en/synthetic_research_access.md
+  /it/accesso_ricerca_sintetica.md
 
 nav:
   - Home: index.md

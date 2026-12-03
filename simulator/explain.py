@@ -4,24 +4,24 @@ from __future__ import annotations
 
 KPI: dict[str, dict[str, str]] = {
     "tumor_reduction": {
-        "en": "Tumor Reduction = 1 − (Tumor_end / Tumor_start). Higher is better.",
-        "it": "Riduzione Tumorale = 1 − (Tumore_fine / Tumore_inizio). Più alto è meglio.",
+        "en": "Simulated tumor reduction is 1 − (final tumor cells / initial tumor cells). Negative values indicate simulated growth.",
+        "it": "La riduzione tumorale simulata è 1 − (cellule tumorali finali / iniziali). Valori negativi indicano crescita simulata.",
     },
     "healthy_loss": {
-        "en": "Healthy Loss = (Healthy_start − Healthy_end) / Healthy_start. Keep ≤ 0.25.",
-        "it": "Perdita Sani = (Sani_inizio − Sani_fine) / Sani_inizio. Mantieni ≤ 0.25.",
+        "en": "Simulated healthy-cell loss is the decrease in modeled healthy cells divided by their initial count.",
+        "it": "La perdita simulata di cellule sane è la diminuzione delle cellule sane nel modello divisa per il conteggio iniziale.",
     },
     "auc": {
-        "en": "AUC captures total drug exposure over time. Lower exposure reduces toxicity risk.",
-        "it": "L’AUC rappresenta l’esposizione totale al farmaco nel tempo. Ridurla limita la tossicità.",
+        "en": "Area under the curve (AUC) integrates modeled drug concentration over the selected time window.",
+        "it": "L’area sotto la curva (AUC) integra la concentrazione del farmaco simulata durante la finestra scelta.",
     },
     "durability_index": {
-        "en": "Durability = (time tumor stays below baseline) ÷ (time horizon). Higher means longer sustained response.",
-        "it": "Durabilità = (tempo con tumore sotto la baseline) ÷ (orizzonte). Più alto = risposta più sostenuta.",
+        "en": "Durability is the fraction of simulated time with tumor burden below its initial value.",
+        "it": "La durabilità è la frazione del tempo simulato con carico tumorale inferiore al valore iniziale.",
     },
     "time_to_recurrence": {
-        "en": "Time to recurrence marks when tumor burden rises above 50% of baseline.",
-        "it": "Il Tempo alla recidiva indica quando la massa tumorale torna oltre il 50% della baseline.",
+        "en": "After the simulated minimum, this is the first day when tumor burden again exceeds half its initial value, if reached.",
+        "it": "Dopo il minimo simulato, è il primo giorno in cui il carico tumorale supera di nuovo metà del valore iniziale, se raggiunto.",
     },
 }
 

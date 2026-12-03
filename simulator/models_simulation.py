@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from time import monotonic
 from typing import Callable, Dict, Iterable, Tuple
 
 import numpy as np
 import pandas as pd
 from scipy.integrate import solve_ivp
+
+
+class SimulationTimedOut(TimeoutError):
+    pass
 
 
 @dataclass
@@ -28,7 +33,7 @@ class MathematicalModel:
     immune_compromise_index: float = 1.0
     dose_functions: Dict[str, Callable[[float], float]] | None = None
 
-    def simulate(self) -> pd.DataFrame:
+    def simulate(self, *, deadline: float | None = None) -> pd.DataFrame:
         """Integrate the coupled system and return trajectories."""
         start, end = self.time_span
         if end <= start:
@@ -101,6 +106,8 @@ class MathematicalModel:
             return np.clip(effects + interaction_term, 0.0, 1.0)
 
         def rhs(_t: float, y: np.ndarray) -> np.ndarray:
+            if deadline is not None and monotonic() >= deadline:
+                raise SimulationTimedOut("Integration time budget exceeded.")
             tumor = max(y[0], 0.0)
             healthy = max(y[1], 0.0)
             concentrations = np.maximum(y[2:], 0.0)

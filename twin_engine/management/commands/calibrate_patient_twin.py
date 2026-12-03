@@ -3,14 +3,16 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 
 from clinic.models import Patient
 from twin_engine.calibration import calibrate_patient_parameters
 from twin_engine.state_model import get_current_twin_state, initialize_from_assessment
 
+from mmportal.management.clinical_command import ClinicalCommand
 
-class Command(BaseCommand):
+
+class Command(ClinicalCommand):
     help = "Calibrate a research twin state from longitudinal patient history."
 
     def add_arguments(self, parser):

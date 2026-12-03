@@ -5,6 +5,11 @@ on:
     branches: [master, main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      r0_source_sha:
+        description: Full application SHA for the isolated R0 container check (optional)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -37,7 +42,7 @@ jobs:
       - run: uv run --frozen --extra chemistry python -m scripts.audit_dependencies
       - run: uv run --frozen --extra chemistry python manage.py check
       - run: uv run --frozen --extra chemistry python manage.py makemigrations --check --dry-run
-      - run: uv run --frozen --extra chemistry pytest -q tests/test_dependency_reproducibility.py
+      - run: uv run --frozen --extra chemistry pytest -q tests/test_dependency_reproducibility.py tests/test_settings_security.py tests/test_r0_target.py
 
   core-without-chemistry:
     runs-on: ubuntu-latest
@@ -64,27 +69,31 @@ jobs:
           --verbosity 1
 
   docker-lock:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - name: Build the frozen production graph
-        id: build
-        uses: docker/build-push-action@v6
         with:
-          context: .
-          build-args: BMY_SOURCE_SHA=${{ github.sha }}
-          push: false
-          load: true
-          tags: bmycure4mm:dependency-gate
-      - name: Record image digest
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.3"
+          enable-cache: true
+      - uses: docker/setup-buildx-action@v3
+      - run: uv sync --frozen --group screenshots
+      - run: uv run --frozen --group screenshots playwright install --with-deps chromium
+      - name: Build and verify the source in disposable Compose storage
+        env:
+          R0_REQUESTED_SHA: ${{ inputs.r0_source_sha || github.sha }}
         run: |
-          image_id="$(docker image inspect --format '{{.Id}}' bmycure4mm:dependency-gate)"
-          test -n "$image_id"
-          echo "container_image_id=${image_id}" >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify image source identity and private metadata exclusion
-        run: |
-          docker run --rm --entrypoint python bmycure4mm:dependency-gate -c "import os,pathlib; assert not pathlib.Path('/app/.git').exists(); assert len(os.environ['BMY_SOURCE_SHA']) == 40; assert pathlib.Path('/app/staticfiles/accounts/access.js').is_file()"
+          set -euo pipefail
+          [[ "$R0_REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$R0_REQUESTED_SHA" HEAD
+          uv run --frozen --group screenshots sh scripts/check_r0_container.sh "$R0_REQUESTED_SHA" | tee "$RUNNER_TEMP/r0-container.log"
+          grep '^R0_' "$RUNNER_TEMP/r0-container.log" >> "$GITHUB_STEP_SUMMARY"
 
   registration:
     runs-on: ubuntu-24.04
@@ -105,6 +114,7 @@ jobs:
       - run: uv sync --frozen --group screenshots
       - run: uv run --frozen python -m scripts.check_developer_atlas
       - run: uv run --frozen --group screenshots python manage.py test accounts.tests --noinput
+      - run: uv run --frozen --group screenshots sh scripts/check_r0_runtime.sh
       - run: uv run --frozen --group screenshots python manage.py test accounts.tests.browser_journey docs_viewer.tests.browser_audit --noinput
 
   required:

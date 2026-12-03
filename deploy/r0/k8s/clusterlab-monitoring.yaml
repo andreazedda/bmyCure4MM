@@ -1,0 +1,60 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: r0-pilot
+  namespace: bmycure4mm-r0
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: bmycure4mm-r0
+      rules:
+        - alert: BmyCure4MMR0HttpsUnavailable
+          expr: probe_success{instance="https://bmycure4mm-r0.clusterlab.uk/healthz/"} == 0
+          for: 5m
+          labels: {severity: warning, pilot: synthetic-r0}
+          annotations:
+            summary: "R0 pilot HTTPS health check is failing"
+            description: "Check the DNS record, both TLS hops, the tunnel and application readiness."
+        - alert: BmyCure4MMR0DeploymentUnavailable
+          expr: >-
+            kube_deployment_status_replicas_available{namespace="bmycure4mm-r0", deployment=~"r0|r0-tunnel"}
+            < kube_deployment_spec_replicas{namespace="bmycure4mm-r0", deployment=~"r0|r0-tunnel"}
+          for: 5m
+          labels: {severity: warning, pilot: synthetic-r0}
+          annotations:
+            summary: "R0 pilot rollout is below the requested readiness"
+            description: "Inspect the deployment conditions, events and last verified image in the R0 namespace."
+        - alert: BmyCure4MMR0ContainerRestart
+          expr: increase(kube_pod_container_status_restarts_total{namespace="bmycure4mm-r0",pod=~"r0-.*"}[15m]) > 1
+          for: 5m
+          labels: {severity: warning, pilot: synthetic-r0}
+          annotations:
+            summary: "An R0 pilot container is restarting repeatedly"
+            description: "Inspect exit reasons, limits and sanitized logs before restarting the pilot."
+        - alert: BmyCure4MMR0VolumeCapacity
+          expr: >-
+            kubelet_volume_stats_available_bytes{namespace="bmycure4mm-r0",persistentvolumeclaim=~"r0-synthetic-(state|backup)"}
+            / kubelet_volume_stats_capacity_bytes{namespace="bmycure4mm-r0",persistentvolumeclaim=~"r0-synthetic-(state|backup)"} < 0.15
+          for: 15m
+          labels: {severity: warning, pilot: synthetic-r0}
+          annotations:
+            summary: "An R0 synthetic volume is below 15 percent free"
+            description: "Confirm retention and the latest verified backup before applying R0 storage changes."
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: r0-https
+  namespace: bmycure4mm-r0
+  labels:
+    release: monitoring
+spec:
+  interval: 60s
+  scrapeTimeout: 10s
+  module: http_2xx
+  prober:
+    url: blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static: ["https://bmycure4mm-r0.clusterlab.uk/healthz/"]

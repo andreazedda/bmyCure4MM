@@ -146,11 +146,13 @@
                     </div>
                 </details>
 
-                <div class="collapse {% if prefill_twin or not latest_simulation %}show{% endif %} mt-3" id="simulateScenarioPanel">
+                <div class="{% if not request.synthetic_research_only %}collapse {% if prefill_twin or not latest_simulation %}show {% endif %}{% endif %}mt-3" id="simulateScenarioPanel">
                     <div class="card shadow-sm">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h2 class="h6 mb-0"><span class="t-en">Simulation form</span><span class="t-it">Modulo di simulazione</span></h2>
+                            {% if not request.synthetic_research_only %}
                             <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#simulateScenarioPanel" aria-label="Close">&times;</button>
+                            {% endif %}
                         </div>
                         <div class="card-body">
                             <div class="alert alert-info mb-3" role="alert">
@@ -184,7 +186,7 @@
                         {% endif %}
                     </div>
                 </div>
-                <details class="card shadow-sm mb-3" {% if form.errors %}open{% endif %}>
+                {% if not request.synthetic_research_only %}<details class="card shadow-sm mb-3" {% if form.errors %}open{% endif %}>
                     <summary class="card-header"><span class="t-en">Optional technical annotation</span><span class="t-it">Annotazione tecnica facoltativa</span></summary>
                     <div class="card-body">
                         <div class="alert alert-secondary small" role="alert">
@@ -211,6 +213,7 @@
                         </form>
                     </div>
                 </details>
+                {% endif %}
                 <div id="simulation-status" class="alert alert-light small py-2 mb-2" role="status" aria-live="polite">
                     {% if latest_simulation %}
                         <span class="t-en"><strong>Status:</strong> Showing the latest run below. You can compare it with a new parameter set at any time.</span>
@@ -402,6 +405,7 @@
     </div>
 </div>
 
+{% if not request.synthetic_research_only %}
 <div class="card shadow-sm mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h2 class="h5 mb-0">
@@ -468,6 +472,7 @@
         {% endif %}
     </div>
 </div>
+{% endif %}
 
 {% if recommended_regimens or scenario.guideline_notes %}
     <div class="card shadow-sm mb-3">
@@ -505,7 +510,8 @@
 <script>
 (() => {
     const panel = document.getElementById('simulateScenarioPanel');
-    document.querySelectorAll('a[href="#simulateScenarioPanel"]').forEach(link => {
+    const formLinks = panel.classList.contains('collapse') ? document.querySelectorAll('a[href="#simulateScenarioPanel"]') : [];
+    formLinks.forEach(link => {
         link.setAttribute('aria-expanded', panel.classList.contains('show') ? 'true' : 'false');
         link.addEventListener('click', event => {
             if (!window.bootstrap) return;
@@ -515,7 +521,7 @@
         });
     });
     ['shown.bs.collapse', 'hidden.bs.collapse'].forEach(name => panel.addEventListener(name, () => {
-        document.querySelectorAll('a[href="#simulateScenarioPanel"]').forEach(link => link.setAttribute('aria-expanded', panel.classList.contains('show') ? 'true' : 'false'));
+        formLinks.forEach(link => link.setAttribute('aria-expanded', panel.classList.contains('show') ? 'true' : 'false'));
     }));
     const setStatus = (enHtml, itHtml, klass = 'alert-light') => {
         const el = document.getElementById('simulation-status');
@@ -540,6 +546,23 @@
 
     document.body.addEventListener('htmx:responseError', (event) => {
         if (event.detail && event.detail.target && event.detail.target.id === 'simulation-results') {
+            if (event.detail.xhr.status === 504) {
+                setStatus(
+                    'The simulation exceeded its time limit. Try a shorter model window.',
+                    'La simulazione ha superato il tempo disponibile. Prova con una finestra temporale più breve.',
+                    'alert-warning'
+                );
+                return;
+            }
+            if ([429, 503].includes(event.detail.xhr.status)) {
+                const busy = event.detail.xhr.status === 503;
+                setStatus(
+                    busy ? 'A simulation is already running. Try again shortly.' : 'The hourly run limit was reached. Try again later.',
+                    busy ? 'È già in corso una simulazione. Riprova tra poco.' : 'Hai raggiunto il limite orario. Riprova più tardi.',
+                    'alert-warning'
+                );
+                return;
+            }
             setStatus(
                 '<strong>Status:</strong> Error while running. Review the parameter set and try again.',
                 '<strong>Stato:</strong> Errore durante l’esecuzione. Rivedi il set di parametri e riprova.',

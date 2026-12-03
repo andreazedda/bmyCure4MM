@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
 from jsonschema import Draft202012Validator, FormatChecker
 
@@ -46,6 +47,11 @@ SUPPORTED_RECORD_TYPES = {
 
 class DatasetImportError(ValueError):
     pass
+
+
+def require_clinical_import_runtime() -> None:
+    if getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False):
+        raise DatasetImportError("Clinical operations are unavailable in the synthetic runtime.")
 
 
 def canonical_dataset_bytes(payload: dict[str, Any]) -> bytes:
@@ -240,6 +246,7 @@ def load_dataset_bundle(
     dataset_path: str | Path,
     manifest_path: str | Path | None = None,
 ) -> dict[str, Any]:
+    require_clinical_import_runtime()
     dataset_path = Path(dataset_path).expanduser().resolve()
 
     manifest_path = (
@@ -727,6 +734,7 @@ def import_dataset(
     *,
     dry_run: bool,
 ) -> dict[str, Any]:
+    require_clinical_import_runtime()
     dataset = bundle["dataset"]
 
     result: dict[str, Any] = {

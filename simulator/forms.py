@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 
 from mmportal.forms_mixins import BootstrapValidationMixin
@@ -1112,6 +1113,8 @@ class SimulationParameterForm(BootstrapValidationMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
+        if getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False):
+            self.fields["cohort_size"].choices = [(1, "1")]
         self.warnings: list[str] = []
         self.preset_key = self.data.get("preset") or self.initial.get("preset") or self.PRESET_CHOICES[0][0]
         if self.preset_key not in PRESETS:
@@ -1164,7 +1167,11 @@ class SimulationParameterForm(BootstrapValidationMixin, forms.Form):
         - staff/editor sees all
         """
         self.clinical_context_allowed = False
-        if self.user and getattr(self.user, "is_authenticated", False):
+        if (
+            not getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False)
+            and self.user
+            and getattr(self.user, "is_authenticated", False)
+        ):
             from accounts.models import AccessProfile
 
             profile = AccessProfile.objects.filter(user=self.user).only("is_owner").first()
@@ -1254,8 +1261,8 @@ class SimulationParameterForm(BootstrapValidationMixin, forms.Form):
         cleaned["preset"] = self.preset_key
         cleaned["schedule"] = self.preset_config.get("schedule", {})
 
-        if not self.clinical_context_allowed and (
-            self.data.get("twin_assessment_id") or self.data.get("use_twin")
+        if not self.clinical_context_allowed and any(
+            self.data.get(key) for key in ("twin_assessment_id", "assessment_id", "patient_id", "use_twin")
         ):
             raise ValidationError("Patient context is not available for this account.")
 

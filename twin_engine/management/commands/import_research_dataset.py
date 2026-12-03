@@ -2,10 +2,7 @@ from __future__ import annotations
 
 import json
 
-from django.core.management.base import (
-    BaseCommand,
-    CommandError,
-)
+from django.core.management.base import CommandError
 
 from clinic.models import Patient
 from twin_engine.research_dataset_import import (
@@ -14,8 +11,10 @@ from twin_engine.research_dataset_import import (
     load_dataset_bundle,
 )
 
+from mmportal.management.clinical_command import ClinicalCommand
 
-class Command(BaseCommand):
+
+class Command(ClinicalCommand):
     help = (
         "Validate and import a versioned structured research "
         "dataset for a pseudonymized patient."

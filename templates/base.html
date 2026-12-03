@@ -29,6 +29,7 @@
             <div class="collapse navbar-collapse" id="mainNavbar">
                 {% simulator_is_editor request.user as user_is_simulator_editor %}
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    {% if not request.synthetic_research_only %}
                     {% if request.user.is_authenticated and not request.access_profile or request.user.is_staff %}
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'clinic:dashboard' %}">
@@ -46,6 +47,7 @@
                         </a>
                     </li>
                     {% endif %}
+                    {% endif %}
                     <li class="nav-item">
                         <a class="nav-link fw-bold" href="{% url 'learn:scenario_list' %}"
                            data-bs-toggle="tooltip" 
@@ -58,6 +60,7 @@
                             📚 Docs
                         </a>
                     </li>
+                    {% if not request.synthetic_research_only %}
                     {% if request.user.is_authenticated and not request.access_profile or request.user.is_staff %}<li class="nav-item">
                         <a class="nav-link text-warning fw-bold" href="{% url 'learn:interactive_tutorial' %}"
                            data-bs-toggle="tooltip" 
@@ -71,6 +74,7 @@
                             🔬 <span class="t-en">Research</span><span class="t-it">Ricerca</span>
                         </a>
                     </li>{% endif %}
+                    {% endif %}
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'simulator:algorithm_transparency' %}"
                            data-bs-toggle="tooltip"
@@ -78,7 +82,7 @@
                             🔍 <span class="t-en">Algorithm</span><span class="t-it">Algoritmo</span>
                         </a>
                     </li>
-                    {% if request.user.is_authenticated and user_is_simulator_editor %}
+                    {% if not request.synthetic_research_only and request.user.is_authenticated and user_is_simulator_editor %}
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" id="manageMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 Manage
@@ -96,7 +100,7 @@
                             </ul>
                         </li>
                     {% endif %}
-                    {% if request.user.is_staff %}<li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Admin</a></li>{% endif %}
+                    {% if not request.synthetic_research_only and request.user.is_staff %}<li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Admin</a></li>{% endif %}
                     {% if request.access_profile.is_owner or request.access_profile.is_approver %}<li class="nav-item"><a class="nav-link" href="{% url 'accounts:manage_requests' %}"><span class="t-en">Access requests</span><span class="t-it">Richieste di accesso</span></a></li><li class="nav-item"><a class="nav-link" href="{% url 'accounts:manage_feedback' %}"><span class="t-en">User tickets</span><span class="t-it">Ticket utenti</span></a></li>{% elif request.access_profile %}<li class="nav-item"><a class="nav-link" href="{% url 'accounts:feedback' %}"><span class="t-en">Suggestions / tickets</span><span class="t-it">Suggerimenti / ticket</span></a></li>{% endif %}
                 </ul>
                 <ul class="navbar-nav ms-auto">
@@ -122,13 +126,19 @@
         <div class="alert alert-secondary py-2" role="note" data-testid="intended-use-banner">
             <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
                 <div class="small">
-                    <strong>{{ governance.intended_use_level }}</strong> ·
+                    {% if request.synthetic_research_only %}
+                    <strong><span class="t-en">E1 exploratory research</span><span class="t-it">Ricerca esplorativa E1</span></strong> ·
+                    {% else %}<strong>{{ governance.intended_use_level }}</strong> ·{% endif %}
                     <span class="t-en">Research only · no clinical or dosing decisions. Use synthetic data.</span>
                     <span class="t-it">Solo ricerca · nessuna decisione clinica o di dose. Usa dati sintetici.</span>
                 </div>
                 <div class="small text-nowrap">
+                    {% if request.synthetic_research_only %}
+                    <span class="badge bg-secondary"><span class="t-en">Synthetic scenarios</span><span class="t-it">Scenari sintetici</span></span>
+                    {% else %}
                     <span class="badge bg-secondary">{{ governance.epistemic_label }}</span>
                     <span class="badge bg-dark">{{ governance.model_version }}</span>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -445,7 +455,7 @@
     };
 
     const audit = (event, detail) => {
-        {% if not request.user.is_authenticated or request.access_profile %}return;{% endif %}
+        {% if request.synthetic_research_only or not request.user.is_authenticated or request.access_profile %}return;{% endif %}
         const token = getCsrfToken();
         fetch(API_UX_AUDIT_URL, {
             method: 'POST',

@@ -33,6 +33,7 @@ media
 staticfiles
 
 # Docs/build artifacts
+docs/execution
 site
 htmlcov
 

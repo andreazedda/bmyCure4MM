@@ -3,14 +3,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 
 from clinic.models import Patient
 from twin_engine.counterfactual import run_counterfactual
 from twin_engine.state_model import get_current_twin_state
 
+from mmportal.management.clinical_command import ClinicalCommand
 
-class Command(BaseCommand):
+
+class Command(ClinicalCommand):
     help = "Run a patient-specific what-if counterfactual research simulation."
 
     def add_arguments(self, parser):

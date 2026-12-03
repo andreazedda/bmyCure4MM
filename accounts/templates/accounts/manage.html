@@ -2,7 +2,12 @@
 </script>{% endblock %}{% block title %}Access requests{% endblock %}{% block content %}<h1 class="h3">{% ui 'Access requests' %}</h1>
 <p>
 <a href="{% url 'accounts:manage_users' %}">{% ui 'Registered accounts' %}</a> · <a href="{% url 'accounts:manage_feedback' %}">{% ui 'User tickets' %}</a>
-</p>{% include 'accounts/_errors.html' %}<details class="card mb-3">
+</p>
+{% if request.synthetic_research_only %}
+<p><span class="t-en">Approval grants time-limited permission to run synthetic scenarios and download personal results.</span><span class="t-it">L’approvazione abilita per un periodo limitato l’esecuzione di scenari sintetici e il download dei risultati personali.</span></p>
+{% include 'accounts/_synthetic_research_help.html' %}
+{% endif %}
+{% include 'accounts/_errors.html' %}<details class="card mb-3">
 <summary class="card-header">{% ui 'Registration controls' %}</summary>
 <div class="card-body">
 <form method="post" action="{% url 'accounts:switches' %}">{% csrf_token %}{% include 'accounts/_fields.html' with form=switch_form %}<button class="btn btn-primary" type="submit">{% ui 'Save controls' %}</button>

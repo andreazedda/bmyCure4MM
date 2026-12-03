@@ -10,8 +10,8 @@ from django.contrib.messages import constants as django_messages
 
 # Build paths inside the project like this: BASE_DIR / "subdir".
 BASE_DIR = Path(__file__).resolve().parent.parent
-LOGS_DIR = BASE_DIR / "logs"
-LOGS_DIR.mkdir(exist_ok=True)
+LOGS_DIR = Path(os.environ.get("DJANGO_LOGS_ROOT", str(BASE_DIR / "logs")))
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
@@ -265,12 +265,12 @@ LOGGING = {
         },
         "file": {
             "class": "logging.FileHandler",
-            "filename": os.path.join(BASE_DIR, "logs", "django.log"),
+            "filename": str(LOGS_DIR / "django.log"),
             "formatter": "verbose",
         },
         "celery_file": {
             "class": "logging.FileHandler",
-            "filename": os.path.join(BASE_DIR, "logs", "celery_tasks.log"),
+            "filename": str(LOGS_DIR / "celery_tasks.log"),
             "formatter": "verbose",
         },
     },

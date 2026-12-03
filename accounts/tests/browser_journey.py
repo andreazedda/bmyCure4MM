@@ -52,6 +52,13 @@ class RegistrationBrowserJourney(StaticLiveServerTestCase):
     host = "127.0.0.1"
 
     def test_desktop_and_mobile_existing_site(self):
+        self.run_journey(synthetic_only=False)
+
+    @override_settings(SYNTHETIC_RESEARCH_ONLY=True)
+    def test_desktop_and_mobile_synthetic_candidate(self):
+        self.run_journey(synthetic_only=True)
+
+    def run_journey(self, *, synthetic_only):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             smtp_port = sock.getsockname()[1]
@@ -67,7 +74,10 @@ class RegistrationBrowserJourney(StaticLiveServerTestCase):
             if capture_root:
                 target = Path(capture_root)
                 target.mkdir(parents=True, exist_ok=True)
-                page.screenshot(path=str(target / (name + ".png")), full_page=True, animations="disabled")
+                prefix = "r0-" if synthetic_only else ""
+                page.screenshot(
+                    path=str(target / (prefix + name + ".png")), full_page=True, animations="disabled"
+                )
 
         def check_accessibility(page, width):
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
@@ -264,6 +274,8 @@ class RegistrationBrowserJourney(StaticLiveServerTestCase):
                             self.assertEqual(computed.value.status, 200)
                             expect(page.get_by_role("link", name="Export study", exact=True)).to_be_visible()
                             page.reload()
+                            if synthetic_only:
+                                expect(page.locator('[name="lenalidomide_dose"]')).to_be_visible()
                         stage = "input classification disclosure and keyboard scrolling"
                         classification = page.locator("#input-classification")
                         summary = classification.locator("summary")
@@ -315,10 +327,26 @@ class RegistrationBrowserJourney(StaticLiveServerTestCase):
                         with page.expect_download() as download:
                             page.get_by_role("link", name="Download CSV", exact=True).click()
                         self.assertTrue(download.value.suggested_filename.endswith(".csv"))
+                        if synthetic_only:
+                            report_url = page.get_by_role("link", name="Open printable report").get_attribute(
+                                "href"
+                            )
+                            report_page = context.new_page()
+                            self.assertEqual(report_page.goto(self.live_server_url + report_url).status, 200)
+                            expect(
+                                report_page.get_by_role("heading", name="Synthetic simulation report")
+                            ).to_be_visible()
+                            expect(report_page.get_by_role("columnheader", name="Reference")).to_be_visible()
+                            expect(report_page.get_by_text("SIMULATED · E1")).to_be_visible()
+                            self.assertTrue(report_page.pdf(format="A4").startswith(b"%PDF-"))
+                            capture(report_page, f"19-synthetic-report-{index}")
+                            report_page.close()
                         if index:
                             self.assertIsNotNone(first_run)
                             forbidden = self.live_server_url + f"/sim/attempts/{first_run}/export/"
-                            self.assertEqual(page.request.get(forbidden).status, 403)
+                            self.assertEqual(
+                                page.request.get(forbidden).status, 404 if synthetic_only else 403
+                            )
                         else:
                             first_run = runs[0]["pk"]
                         page.goto(self.live_server_url + "/feedback/")
@@ -353,10 +381,38 @@ class RegistrationBrowserJourney(StaticLiveServerTestCase):
                         login(page, email)
                         page.goto(self.live_server_url + "/feedback/")
                         expect(page.get_by_text(message, exact=True)).to_be_visible()
-                        self.assertEqual(page.goto(self.live_server_url + "/patients/").status, 403)
+                        self.assertEqual(
+                            page.goto(self.live_server_url + "/patients/").status,
+                            404 if synthetic_only else 403,
+                        )
                         logout(page)
                         capture(page, f"16-logged-out-{index}")
                         context.close()
+                    if synthetic_only:
+                        stage = "synthetic access help, bilingual documentation, and formulas"
+                        page = browser.new_page(viewport={"width": 1280, "height": 900})
+                        page.goto(self.live_server_url + "/sim/")
+                        help_summary = page.get_by_text("What is synthetic research access?", exact=True)
+                        help_summary.locator("..").focus()
+                        page.keyboard.press("Enter")
+                        page.get_by_role("link", name="Read the access guide").click()
+                        expect(page.get_by_text("broken link", exact=False)).to_have_count(0)
+                        expect(
+                            page.get_by_role("heading", name="Synthetic research access").last
+                        ).to_be_visible()
+                        expect(page.locator(".mermaid svg")).to_be_visible()
+                        for width in (320, 390, 768, 1280):
+                            page.set_viewport_size({"width": width, "height": 900})
+                            check_accessibility(page, width)
+                            capture(page, f"17-access-guide-{width}")
+                        page.get_by_role("link", name="Italiano", exact=True).click()
+                        expect(
+                            page.get_by_role("heading", name="Accesso alla ricerca sintetica").last
+                        ).to_be_visible()
+                        page.get_by_role("link", name="equazioni, unità e ipotesi dei modelli").click()
+                        expect(page.locator(".doc-content mjx-container").first).to_be_visible()
+                        capture(page, "18-rendered-model-equation")
+                        page.close()
                     owner_page.set_viewport_size({"width": 390, "height": 844})
                     owner_page.goto(self.live_server_url + "/manage/feedback/")
                     expect(
