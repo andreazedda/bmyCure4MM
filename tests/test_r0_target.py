@@ -102,18 +102,23 @@ def test_clusterlab_tunnel_terminates_tls_without_shared_ingress_or_mail_egress(
     )
     resources = {(doc["kind"], doc["metadata"]["name"]): doc for doc in yaml.safe_load_all(result.stdout)}
     assert ("Ingress", "r0") not in resources
-    assert resources["Service", "r0"]["spec"]["ports"] == [{"name": "https", "port": 443, "targetPort": "https"}]
+    assert resources["Service", "r0"]["spec"]["ports"] == [
+        {"name": "https", "port": 443, "targetPort": "https"}
+    ]
     network = resources["NetworkPolicy", "r0-ingress-and-mail"]["spec"]
     assert network["egress"] == []
-    ingress, = network["ingress"]
-    peer, = ingress["from"]
+    (ingress,) = network["ingress"]
+    (peer,) = ingress["from"]
     assert peer["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] == "bmycure4mm-r0"
     assert peer["podSelector"]["matchLabels"]["app.kubernetes.io/name"] == "r0-tunnel"
     assert ingress["ports"] == [{"protocol": "TCP", "port": 8443}]
     pod = resources["Deployment", "r0"]["spec"]["template"]["spec"]
     web, proxy, maintenance = pod["containers"]
     assert "/r0-tls" in [mount["mountPath"] for mount in proxy["volumeMounts"]]
-    assert all("/r0-tls" not in [mount["mountPath"] for mount in container["volumeMounts"]] for container in (web, maintenance))
+    assert all(
+        "/r0-tls" not in [mount["mountPath"] for mount in container["volumeMounts"]]
+        for container in (web, maintenance)
+    )
     assert all("r0-smtp" not in repr(item) for item in maintenance["env"])
 
 
@@ -157,6 +162,26 @@ def test_snapshot_rejects_nonempty_clinical_table(tmp_path):
     with pytest.raises(ValueError, match="clinical rows"):
         module["create"](state, backup, time.time())
     assert list(backup.iterdir()) == []
+
+
+def test_offline_bundle_restores_database_and_media_and_rejects_damage(tmp_path):
+    module = runpy.run_path(str(K8S / "backup.py"))
+    state, backup, restored, damaged = (tmp_path / name for name in ("state", "backup", "restore", "damaged"))
+    for folder in (state, backup, restored, damaged, state / "media"):
+        folder.mkdir()
+    with closing(sqlite3.connect(state / "db.sqlite3")) as db:
+        db.execute("CREATE TABLE clinic_patient(id INTEGER PRIMARY KEY)")
+        db.execute("CREATE TABLE fixture(value TEXT)")
+        db.execute("INSERT INTO fixture VALUES ('synthetic')")
+        db.commit()
+    (state / "media" / "trajectory.csv").write_text("time,value\n0,1\n")
+    snapshot = module["create_bundle"](state, backup, time.time())
+    module["restore_bundle"](backup, restored, snapshot)
+    assert module["manifest"](restored) == module["manifest"](backup / snapshot)
+    (backup / snapshot / "media" / "trajectory.csv").write_text("damaged")
+    with pytest.raises(ValueError, match="checksum"):
+        module["restore_bundle"](backup, damaged, snapshot)
+    assert list(damaged.iterdir()) == []
 
 
 def test_target_readback_refuses_incorrect_pod_image(monkeypatch, capsys):

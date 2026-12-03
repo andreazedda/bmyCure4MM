@@ -117,7 +117,10 @@ def main():
         config = read(args.context, NAMESPACE, "configmap", "r0-tunnel-config")["data"]["config.yml"]
         service = read(args.context, NAMESPACE, "service", "r0")["spec"]
         require(edge["status"].get("readyReplicas") == 1, "tunnel-readiness")
-        require(f"hostname: {args.host}\n" in config and f"originServerName: {args.host}\n" in config, "tunnel-host")
+        require(
+            f"hostname: {args.host}\n" in config and f"originServerName: {args.host}\n" in config,
+            "tunnel-host",
+        )
         require("caPool:" in config and "noTLSVerify:" not in config, "tunnel-origin-verification")
         require(service["type"] == "ClusterIP" and service["ports"][0]["port"] == 443, "private-origin")
     else:

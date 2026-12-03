@@ -44,7 +44,8 @@ trap 'exit 143' TERM
 
 mkdir "$scratch/source"
 git archive "$source_sha" > "$scratch/source.tar"
-tar -xf "$scratch/source.tar" -C "$scratch/source"
+# Keep Git archive permissions. The private scratch umask also applies to ordinary tar extraction.
+tar -xpf "$scratch/source.tar" -C "$scratch/source"
 docker buildx build --load --platform linux/amd64 --provenance=false --metadata-file "$scratch/image.json" \
     --build-arg "BMY_SOURCE_SHA=$source_sha" -t "$BMY_R0_IMAGE" "$scratch/source"
 docker image inspect "$BMY_R0_IMAGE" > "$scratch/inspect.json"
@@ -70,6 +71,14 @@ read -r manifest_digest config_digest image_id <<EOF
 $digests
 EOF
 case "$image_id" in "$config_digest"|"$manifest_digest") ;; *) exit 1 ;; esac
+docker run --rm --platform linux/amd64 --network=none --user 10001:10001 --read-only \
+    --entrypoint python "$BMY_R0_IMAGE" -c '
+from importlib.util import find_spec
+from pathlib import Path
+assert find_spec("mmportal.settings_r0") is not None
+assert Path("/app/staticfiles/accounts/access.js").read_bytes()
+'
+echo "R0_CONTAINER_NONROOT_SOURCE=PASS"
 
 BMY_R0_SECRET_KEY=$("$python" -c 'import secrets; print(secrets.token_urlsafe(48))')
 BMY_R0_MAIL_KEY=$("$python" -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')
