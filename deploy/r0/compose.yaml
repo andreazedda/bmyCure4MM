@@ -18,6 +18,7 @@ services:
       DJANGO_SECRET_KEY: ${BMY_R0_SECRET_KEY:?Generate a fresh local Django key}
       ACCOUNT_TOKEN_ENCRYPTION_KEY: ${BMY_R0_MAIL_KEY:?Generate a fresh local Fernet key}
       BMY_R0_STATE_ROOT: /var/lib/bmy-r0
+      BMY_R0_PAUSE_RESEARCH: ${BMY_R0_PAUSE_RESEARCH:-0}
       PUBLIC_BASE_URL: http://127.0.0.1:8766
       DEFAULT_FROM_EMAIL: research@example.test
       PLATFORM_OWNER_EMAIL: owner@example.test

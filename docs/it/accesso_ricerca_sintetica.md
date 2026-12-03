@@ -24,7 +24,7 @@ Esplora una domanda del tipo «che cosa succede se» su uno scenario inventato. 
 4. Apri la tua esecuzione salvata per leggere il grafico e scaricare i valori in tabella. Se il collegamento è scaduto, chiedi al revisore di inviarne uno nuovo. Se è scaduto l’accesso, chiedi il rinnovo al revisore.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accTitle: Dalla richiesta ai risultati personali
     accDescr: Verifica l’email, ottieni l’approvazione, attiva l’account ed esegui uno scenario sintetico. Puoi consultare i tuoi risultati finché l’accesso è attivo.
     A[Verifica email] --> B[Ottieni approvazione] --> C[Attiva account] --> D[Esegui scenario] --> E[Apri i tuoi risultati]

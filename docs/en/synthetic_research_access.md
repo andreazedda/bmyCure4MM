@@ -24,7 +24,7 @@ Try a what-if question on an invented scenario. For example, run the model with 
 4. Open your saved run to read the graph and export the underlying table. If an activation link expired, ask the reviewer to reissue it. For expired access, request a renewal from the reviewer.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accTitle: From request to private results
     accDescr: Verify your email, obtain approval, activate your account and run a synthetic scenario. You can open your own results while access is active.
     A[Verify email] --> B[Reviewer approves] --> C[Activate account] --> D[Run synthetic scenario] --> E[Open personal results]

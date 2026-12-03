@@ -25,3 +25,7 @@ Open the [loopback catalogue](http://127.0.0.1:8766/sim/). New installations sta
 Compare the verified source SHA to the immutable image digest and the running instance. Verify volume identity, ingress rules, credentials and SMTP isolation on the approved target. Run access, privacy, rollback and restore checks there using fresh synthetic state. Confirm backup scope and retention. The local runserver is intended for loopback testing. A target deployment needs its own production server, TLS ingress, mail transport, file storage and capacity verification. The existing k3s release scripts operate on existing storage and are separate from this candidate.
 
 The bilingual research access guides are served by the application documentation viewer because they link to its local catalogue and registration routes. The static documentation build continues to publish the general model and governance references.
+
+## Pause research access
+
+Set `BMY_R0_PAUSE_RESEARCH=1` when recreating the local web service to deny scenario runs and downloads while leaving the catalogue, documentation and reviewer console available. Close admissions and activations separately in the existing reviewer controls. Record the reviewed image, UTC time, aggregate HTTP status and affected capability in incident evidence. Use the existing suspension or revocation controls for an affected fixture account. Keep the synthetic volume and logs for review. After verification, recreate web with the pause set to `0` and rerun the owner/foreign-owner tests before resuming the pilot.

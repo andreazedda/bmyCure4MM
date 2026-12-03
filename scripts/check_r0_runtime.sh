@@ -8,6 +8,11 @@ export BMY_R0_STATE_ROOT
 export DJANGO_SETTINGS_MODULE=mmportal.settings_r0
 DJANGO_SECRET_KEY=$(python -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())')
 export DJANGO_SECRET_KEY
+ACCOUNT_TOKEN_ENCRYPTION_KEY=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
+export ACCOUNT_TOKEN_ENCRYPTION_KEY
+export PUBLIC_BASE_URL=http://127.0.0.1:8766 DEFAULT_FROM_EMAIL=research@example.test
+export PLATFORM_OWNER_EMAIL=owner@example.test PLATFORM_OWNER_USERNAME=r0-synthetic-owner
+export PLATFORM_OWNER_DISPLAY_NAME='R0 Synthetic Owner'
 
 # These names must be replaced by the R0 settings before Django opens any files.
 export DJANGO_SQLITE_PATH="$BMY_R0_STATE_ROOT/incorrect.sqlite3"
@@ -19,6 +24,8 @@ export CELERY_RESULT_BACKEND=redis://isolation.invalid:6379/0
 python -m django verify_r0_state --allow-empty
 python -m django migrate --noinput --verbosity 0
 python -m django ensure_learning_example
+python -m django bootstrap_platform_owner
+python -m django deliver_account_notifications
 python -m django verify_r0_state --restore-check
 python -m django makemigrations --check --dry-run
 
@@ -30,6 +37,7 @@ import django
 from django.conf import settings
 
 django.setup()
+from accounts.models import Notification
 from simulator.models import Scenario
 
 root = Path(os.environ["BMY_R0_STATE_ROOT"]).resolve()
@@ -41,6 +49,8 @@ assert settings.CELERY_BROKER_URL == "memory://"
 assert settings.CELERY_RESULT_BACKEND == "cache+memory://"
 assert not settings.DEBUG and not settings.ACCOUNT_EMAIL_TASKS_ENABLED
 assert Scenario.objects.filter(active=True).count() == 1
+assert Notification.objects.filter(state=Notification.State.SENT).count() == 1
+assert any(settings.EMAIL_FILE_PATH.iterdir())
 assert not any(root.glob("incorrect*"))
 print("R0_RUNTIME_ISOLATION=PASS")
 PY

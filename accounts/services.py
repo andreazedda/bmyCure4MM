@@ -80,7 +80,8 @@ def require_manager(actor):
 
 def can_use_synthetic_research(identity):
     return bool(
-        usable(identity)
+        not getattr(settings, "SYNTHETIC_RESEARCH_PAUSED", False)
+        and usable(identity)
         and identity.user.is_active
         and not identity.user.is_staff
         and not identity.user.is_superuser
@@ -100,7 +101,12 @@ def public_base():
     parts = urlsplit(base)
     if parts.username or parts.password or parts.query or parts.fragment or parts.path not in {"", "/"}:
         raise ValidationError("PUBLIC_BASE_URL must be a configured origin.")
-    if parts.scheme != "https" and not (settings.DEBUG and parts.hostname in {"localhost", "127.0.0.1"}):
+    local_mailbox = (
+        getattr(settings, "SYNTHETIC_RESEARCH_ONLY", False)
+        and settings.EMAIL_BACKEND == "django.core.mail.backends.filebased.EmailBackend"
+    )
+    loopback_http = parts.scheme == "http" and parts.hostname in {"localhost", "127.0.0.1"}
+    if parts.scheme != "https" and not (loopback_http and (settings.DEBUG or local_mailbox)):
         raise ValidationError("PUBLIC_BASE_URL requires HTTPS.")
     if not parts.hostname:
         raise ValidationError("PUBLIC_BASE_URL is required.")

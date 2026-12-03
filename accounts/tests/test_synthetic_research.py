@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
 from django.test import Client, TestCase, override_settings
 
@@ -259,3 +260,25 @@ class SyntheticResearchTests(LifecycleMixin, TestCase):
         with self.assertRaisesMessage(DatasetImportError, "Clinical operations are unavailable"):
             import_dataset(self.patient, {}, dry_run=False)
         self.assertEqual(Patient.objects.count(), 1)
+
+    @override_settings(SYNTHETIC_RESEARCH_PAUSED=True)
+    def test_incident_pause_keeps_reviewer_console_and_public_docs_available(self):
+        researcher = Client()
+        self.sign_in(self.researcher, researcher)
+        owner = Client()
+        self.sign_in(self.owner, owner)
+        self.assertEqual(researcher.get(f"/sim/{self.scenario.pk}/").status_code, 403)
+        self.assertEqual(researcher.get("/sim/attempts/1/export/?format=csv").status_code, 403)
+        self.assertEqual(researcher.get("/docs/").status_code, 200)
+        self.assertEqual(owner.get("/manage/access-requests/").status_code, 200)
+
+    @override_settings(DEBUG=False, PUBLIC_BASE_URL="http://127.0.0.1:8766")
+    def test_only_local_fixture_mail_links_may_use_http(self):
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.filebased.EmailBackend"):
+            self.assertEqual(services.public_base(), "http://127.0.0.1:8766")
+            with override_settings(PUBLIC_BASE_URL="http://research.example.test"):
+                with self.assertRaisesMessage(ValidationError, "PUBLIC_BASE_URL requires HTTPS"):
+                    services.public_base()
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend"):
+            with self.assertRaisesMessage(ValidationError, "PUBLIC_BASE_URL requires HTTPS"):
+                services.public_base()
