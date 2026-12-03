@@ -274,6 +274,8 @@ class RegistrationBrowserJourney(StaticLiveServerTestCase):
                             self.assertEqual(computed.value.status, 200)
                             expect(page.get_by_role("link", name="Export study", exact=True)).to_be_visible()
                             page.reload()
+                            if synthetic_only:
+                                expect(page.locator('[name="lenalidomide_dose"]')).to_be_visible()
                         stage = "input classification disclosure and keyboard scrolling"
                         classification = page.locator("#input-classification")
                         summary = classification.locator("summary")

@@ -146,11 +146,13 @@
                     </div>
                 </details>
 
-                <div class="collapse {% if prefill_twin or not latest_simulation %}show{% endif %} mt-3" id="simulateScenarioPanel">
+                <div class="{% if not request.synthetic_research_only %}collapse {% if prefill_twin or not latest_simulation %}show {% endif %}{% endif %}mt-3" id="simulateScenarioPanel">
                     <div class="card shadow-sm">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h2 class="h6 mb-0"><span class="t-en">Simulation form</span><span class="t-it">Modulo di simulazione</span></h2>
+                            {% if not request.synthetic_research_only %}
                             <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#simulateScenarioPanel" aria-label="Close">&times;</button>
+                            {% endif %}
                         </div>
                         <div class="card-body">
                             <div class="alert alert-info mb-3" role="alert">
@@ -508,7 +510,8 @@
 <script>
 (() => {
     const panel = document.getElementById('simulateScenarioPanel');
-    document.querySelectorAll('a[href="#simulateScenarioPanel"]').forEach(link => {
+    const formLinks = panel.classList.contains('collapse') ? document.querySelectorAll('a[href="#simulateScenarioPanel"]') : [];
+    formLinks.forEach(link => {
         link.setAttribute('aria-expanded', panel.classList.contains('show') ? 'true' : 'false');
         link.addEventListener('click', event => {
             if (!window.bootstrap) return;
@@ -518,7 +521,7 @@
         });
     });
     ['shown.bs.collapse', 'hidden.bs.collapse'].forEach(name => panel.addEventListener(name, () => {
-        document.querySelectorAll('a[href="#simulateScenarioPanel"]').forEach(link => link.setAttribute('aria-expanded', panel.classList.contains('show') ? 'true' : 'false'));
+        formLinks.forEach(link => link.setAttribute('aria-expanded', panel.classList.contains('show') ? 'true' : 'false'));
     }));
     const setStatus = (enHtml, itHtml, klass = 'alert-light') => {
         const el = document.getElementById('simulation-status');

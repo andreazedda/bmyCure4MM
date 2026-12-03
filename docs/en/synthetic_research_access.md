@@ -34,7 +34,7 @@ flowchart TD
 
 ## How to read the results
 
-The horizontal axis is simulated time in days. The result view and its table describe the model under the selected inputs. Each run produces a single trajectory. The result reports uncertainty as unestimated. The JSON export includes the model source, input and summary checksums, and each file’s checksum. Compare runs by varying one input within the form’s range. If a run is busy or the hourly limit is reached, wait before submitting it again. If it exceeds the computation time limit, try a shorter model window.
+The horizontal axis is simulated time in days. The result view and its table describe the model under the selected inputs. Each run produces a single trajectory. The result reports uncertainty as unestimated. The JSON export includes the model source, input and summary checksums, and each file’s checksum. Choose **Open simulation form** to return to the inputs after viewing the results. Vary one input within its range and compare your saved runs. If a run is busy or the hourly limit is reached, wait before submitting it again. If it exceeds the computation time limit, try a shorter model window.
 
 ## Scientific details
 
