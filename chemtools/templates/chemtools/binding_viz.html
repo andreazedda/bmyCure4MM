@@ -1,32 +1,33 @@
 {% extends "base.html" %}
+{% load account_ui %}
 
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-lg-10">
         <div class="card shadow-sm">
-            <div class="card-header bg-primary text-white">
-                <h1 class="h4 mb-0">🔬 Binding Visualizer - Multiple Myeloma Drug Analysis</h1>
+            <div class="card-header">
+                <h1 class="h4 mb-0">🔬 {% ui 'Binding Visualizer - Multiple Myeloma Drug Analysis' %}</h1>
             </div>
             <div class="card-body">
-                <p class="text-muted mb-4">Generate comprehensive drug-target analysis with multi-source API data integration for Multiple Myeloma research.</p>
+                <p class="text-muted mb-4">{% ui 'Generate comprehensive drug-target analysis with multi-source API data integration for Multiple Myeloma research.' %}</p>
                 
                 <form method="post" novalidate id="bindingVizForm">
                     {% csrf_token %}
                     {% if form.non_field_errors %}
-                        <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+                        <div class="alert alert-danger" role="alert">{% for error in form.non_field_errors %}<div>{{ error|account_label }}</div>{% endfor %}</div>
                     {% endif %}
                     
                     <!-- Quick Select Section -->
                     <div class="card mb-4 border-info">
                         <div class="card-header bg-info bg-opacity-10">
-                            <h5 class="mb-0">🎯 Quick Select MM Drug</h5>
+                            <h5 class="mb-0">🎯 {% ui 'Quick Select MM Drug' %}</h5>
                         </div>
                         <div class="card-body">
                             <div class="mb-3">
-                                <label class="form-label" for="id_mm_drug_preset">{{ form.mm_drug_preset.label }}</label>
+                                <label class="form-label" for="id_mm_drug_preset">{{ form.mm_drug_preset.label|account_label }}</label>
                                 {{ form.mm_drug_preset }}
                                 {% if form.mm_drug_preset.help_text %}
-                                    <div class="form-text">{{ form.mm_drug_preset.help_text }}</div>
+                                    <div class="form-text">{{ form.mm_drug_preset.help_text|account_label }}</div>
                                 {% endif %}
                             </div>
                         </div>
@@ -35,31 +36,31 @@
                     <!-- Structure Input Section -->
                     <div class="card mb-4 border-primary">
                         <div class="card-header bg-primary bg-opacity-10">
-                            <h5 class="mb-0">🧬 Structure Identification</h5>
+                            <h5 class="mb-0">🧬 {% ui 'Structure Identification' %}</h5>
                         </div>
                         <div class="card-body">
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="mb-3">
-                                        <label class="form-label" for="id_pdb_id">{{ form.pdb_id.label }}<span class="text-danger"> *</span></label>
+                                        <label class="form-label" for="id_pdb_id">{{ form.pdb_id.label|account_label }}<span class="text-danger"> *</span></label>
                                         {{ form.pdb_id }}
                                         {% if form.pdb_id.help_text %}
-                                            <div class="form-text">{{ form.pdb_id.help_text }}</div>
+                                            <div class="form-text">{{ form.pdb_id.help_text|account_label }}</div>
                                         {% endif %}
                                         {% if form.pdb_id.errors %}
-                                            <div class="invalid-feedback d-block">{{ form.pdb_id.errors|striptags }}</div>
+                                            <div class="invalid-feedback d-block">{% for error in form.pdb_id.errors %}<div>{{ error|account_label }}</div>{% endfor %}</div>
                                         {% endif %}
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="mb-3">
-                                        <label class="form-label" for="id_ligand">{{ form.ligand.label }}</label>
+                                        <label class="form-label" for="id_ligand">{{ form.ligand.label|account_label }}</label>
                                         {{ form.ligand }}
                                         {% if form.ligand.help_text %}
-                                            <div class="form-text">{{ form.ligand.help_text }}</div>
+                                            <div class="form-text">{{ form.ligand.help_text|account_label }}</div>
                                         {% endif %}
                                         {% if form.ligand.errors %}
-                                            <div class="invalid-feedback d-block">{{ form.ligand.errors|striptags }}</div>
+                                            <div class="invalid-feedback d-block">{% for error in form.ligand.errors %}<div>{{ error|account_label }}</div>{% endfor %}</div>
                                         {% endif %}
                                     </div>
                                 </div>
@@ -70,71 +71,71 @@
                     <!-- API Data Sources Section -->
                     <div class="card mb-4 border-success">
                         <div class="card-header bg-success bg-opacity-10">
-                            <h5 class="mb-0">📊 Select API Data Sources</h5>
-                            <small class="text-muted">Choose which information to fetch from external databases</small>
+                            <h5 class="mb-0">📊 {% ui 'Select API Data Sources' %}</h5>
+                            <small class="text-muted">{% ui 'Choose which information to fetch from external databases' %}</small>
                         </div>
                         <div class="card-body">
                             <div class="row">
                                 <div class="col-md-6">
-                                    <h6 class="text-primary mb-3">Structural & Molecular Data</h6>
+                                    <h6 class="text-primary mb-3">{% ui 'Structural & Molecular Data' %}</h6>
                                     <div class="form-check mb-2">
                                         {{ form.fetch_validation }}
                                         <label class="form-check-label" for="id_fetch_validation">
-                                            <strong>{{ form.fetch_validation.label }}</strong>
-                                            <br><small class="text-muted">{{ form.fetch_validation.help_text }}</small>
+                                            <strong>{{ form.fetch_validation.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.fetch_validation.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                     <div class="form-check mb-2">
                                         {{ form.fetch_interactions }}
                                         <label class="form-check-label" for="id_fetch_interactions">
-                                            <strong>{{ form.fetch_interactions.label }}</strong>
-                                            <br><small class="text-muted">{{ form.fetch_interactions.help_text }}</small>
+                                            <strong>{{ form.fetch_interactions.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.fetch_interactions.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                     <div class="form-check mb-2">
                                         {{ form.fetch_protein_network }}
                                         <label class="form-check-label" for="id_fetch_protein_network">
-                                            <strong>{{ form.fetch_protein_network.label }}</strong>
-                                            <br><small class="text-muted">{{ form.fetch_protein_network.help_text }}</small>
+                                            <strong>{{ form.fetch_protein_network.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.fetch_protein_network.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                     <div class="form-check mb-2">
                                         {{ form.fetch_pathways }}
                                         <label class="form-check-label" for="id_fetch_pathways">
-                                            <strong>{{ form.fetch_pathways.label }}</strong>
-                                            <br><small class="text-muted">{{ form.fetch_pathways.help_text }}</small>
+                                            <strong>{{ form.fetch_pathways.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.fetch_pathways.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
-                                    <h6 class="text-success mb-3">Clinical & Research Data</h6>
+                                    <h6 class="text-success mb-3">{% ui 'Clinical & Research Data' %}</h6>
                                     <div class="form-check mb-2">
                                         {{ form.fetch_drug_info }}
                                         <label class="form-check-label" for="id_fetch_drug_info">
-                                            <strong>{{ form.fetch_drug_info.label }}</strong>
-                                            <br><small class="text-muted">{{ form.fetch_drug_info.help_text }}</small>
+                                            <strong>{{ form.fetch_drug_info.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.fetch_drug_info.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                     <div class="form-check mb-2">
                                         {{ form.fetch_clinical_trials }}
                                         <label class="form-check-label" for="id_fetch_clinical_trials">
-                                            <strong>{{ form.fetch_clinical_trials.label }}</strong>
-                                            <br><small class="text-muted">{{ form.fetch_clinical_trials.help_text }}</small>
+                                            <strong>{{ form.fetch_clinical_trials.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.fetch_clinical_trials.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                     <div class="form-check mb-2">
                                         {{ form.fetch_publications }}
                                         <label class="form-check-label" for="id_fetch_publications">
-                                            <strong>{{ form.fetch_publications.label }}</strong>
-                                            <br><small class="text-muted">{{ form.fetch_publications.help_text }}</small>
+                                            <strong>{{ form.fetch_publications.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.fetch_publications.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                 </div>
                             </div>
                             <hr class="my-3">
                             <div class="d-flex gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-success" onclick="selectAllAPI()">✓ Select All</button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAllAPI()">✗ Deselect All</button>
+                                <button type="button" class="btn btn-sm btn-outline-success" onclick="selectAllAPI()">✓ {% ui 'Select All' %}</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAllAPI()">✗ {% ui 'Deselect All' %}</button>
                             </div>
                         </div>
                     </div>
@@ -142,8 +143,8 @@
                     <!-- MM-Specific Focus Section -->
                     <div class="card mb-4 border-warning">
                         <div class="card-header bg-warning bg-opacity-10">
-                            <h5 class="mb-0">🎯 Multiple Myeloma Focus Areas</h5>
-                            <small class="text-muted">Emphasize specific clinical aspects for MM research</small>
+                            <h5 class="mb-0">🎯 {% ui 'Multiple Myeloma Focus Areas' %}</h5>
+                            <small class="text-muted">{% ui 'Emphasize specific clinical aspects for MM research' %}</small>
                         </div>
                         <div class="card-body">
                             <div class="row">
@@ -151,8 +152,8 @@
                                     <div class="form-check mb-2">
                                         {{ form.mm_focus_resistance }}
                                         <label class="form-check-label" for="id_mm_focus_resistance">
-                                            <strong>{{ form.mm_focus_resistance.label }}</strong>
-                                            <br><small class="text-muted">{{ form.mm_focus_resistance.help_text }}</small>
+                                            <strong>{{ form.mm_focus_resistance.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.mm_focus_resistance.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                 </div>
@@ -160,8 +161,8 @@
                                     <div class="form-check mb-2">
                                         {{ form.mm_focus_combinations }}
                                         <label class="form-check-label" for="id_mm_focus_combinations">
-                                            <strong>{{ form.mm_focus_combinations.label }}</strong>
-                                            <br><small class="text-muted">{{ form.mm_focus_combinations.help_text }}</small>
+                                            <strong>{{ form.mm_focus_combinations.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.mm_focus_combinations.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                 </div>
@@ -169,8 +170,8 @@
                                     <div class="form-check mb-2">
                                         {{ form.mm_focus_toxicity }}
                                         <label class="form-check-label" for="id_mm_focus_toxicity">
-                                            <strong>{{ form.mm_focus_toxicity.label }}</strong>
-                                            <br><small class="text-muted">{{ form.mm_focus_toxicity.help_text }}</small>
+                                            <strong>{{ form.mm_focus_toxicity.label|account_label }}</strong>
+                                            <br><small class="text-muted">{{ form.mm_focus_toxicity.help_text|account_label }}</small>
                                         </label>
                                     </div>
                                 </div>
@@ -183,24 +184,28 @@
                         <div>
                             <button type="submit" class="btn btn-primary btn-lg">
                                 <span class="spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
-                                🚀 Run Comprehensive Analysis
+                                🚀 {% ui 'Run Comprehensive Analysis' %}
                             </button>
-                            <a href="{% url 'chemtools:tools_home' %}" class="btn btn-outline-secondary">Cancel</a>
+                            <a href="{% url 'chemtools:tools_home' %}" class="btn btn-outline-secondary">{% ui 'Cancel' %}</a>
                         </div>
                         <div class="text-muted small">
-                            <em>Selected data sources will be queried from 10+ APIs</em>
+                            <em>{% ui 'Selected data sources will be queried from 10+ APIs' %}</em>
                         </div>
                     </div>
                 </form>
                 
                 <hr class="my-4">
                 <div class="alert alert-info mb-0">
-                    <h6 class="alert-heading">💡 Quick Tips</h6>
+                    <h6 class="alert-heading">💡 {% ui 'Quick Tips' %}</h6>
                     <ul class="mb-0 small">
-                        <li>Use <strong>Quick Select</strong> for common MM drugs to auto-fill structure info</li>
-                        <li>All API data sources are selected by default - uncheck to skip specific data types</li>
-                        <li>Enable MM Focus options for disease-specific insights and resistance mechanisms</li>
-                        <li>Results will show interactive 3D viewer + comprehensive multi-source data analysis</li>
+                        <li class="t-en">Use <strong>Quick Select</strong> for common MM drugs to auto-fill structure info</li>
+                        <li class="t-it">Usa la selezione rapida per compilare i dati della struttura di un composto di esempio.</li>
+                        <li class="t-en">All API data sources are selected by default - uncheck to skip specific data types</li>
+                        <li class="t-it">Deseleziona le fonti che non ti servono.</li>
+                        <li class="t-en">Enable MM Focus options for disease-specific insights and resistance mechanisms</li>
+                        <li class="t-it">Scegli gli approfondimenti pertinenti alla tua domanda di ricerca.</li>
+                        <li class="t-en">Results will show interactive 3D viewer + comprehensive multi-source data analysis</li>
+                        <li class="t-it">Nei risultati puoi consultare il visualizzatore 3D e i dati provenienti dalle fonti selezionate.</li>
                     </ul>
                 </div>
             </div>

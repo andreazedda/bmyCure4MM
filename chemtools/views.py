@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
+from accounts.ui import bilingual, italian
 from mmportal.governance import EpistemicLabel, governance_metadata
 
 from . import forms, models
@@ -30,7 +31,7 @@ def _enqueue(task, job: models.ChemJob, *params) -> tuple[bool, bool]:
     except Exception:  # pragma: no cover - fallback when broker unavailable
         task.run(job.pk, *params)
         job.refresh_from_db()
-        failed = bool(job.log and job.log.startswith("ERROR"))
+        failed = job.status_label()[0] == "Failed"
         return False, failed
 
 
@@ -76,11 +77,11 @@ def drug_params(request: HttpRequest) -> HttpResponse:
         )
         queued, failed = _enqueue(run_drug_params_job, job, smiles, cid_str)
         if queued:
-            messages.info(request, "Job queued. Refresh this page to monitor progress.")
+            messages.info(request, bilingual("Job queued. Refresh this page to monitor progress."))
         elif failed:
-            messages.error(request, "Drug parameter evaluation failed. See log for details.")
+            messages.error(request, bilingual("Drug parameter evaluation failed. See log for details."))
         else:
-            messages.success(request, "Drug parameter evaluation completed.")
+            messages.success(request, bilingual("Drug parameter evaluation completed."))
         return redirect(reverse("chemtools:tools_home"))
     return render(request, "chemtools/drug_params.html", {"form": form})
 
@@ -135,13 +136,13 @@ def binding_viz(request: HttpRequest) -> HttpResponse:
         
         if queued:
             logger.info(f"[DEBUG] ✅ Job {job.pk} queued successfully (Celery)")
-            messages.info(request, "Binding visualization queued. Refresh shortly for results.")
+            messages.info(request, bilingual("Binding visualization queued. Refresh shortly for results."))
         elif failed:
             logger.error(f"[DEBUG] ❌ Job {job.pk} failed during synchronous execution")
-            messages.error(request, "Binding visualization failed. Check the job log for details.")
+            messages.error(request, bilingual("Binding visualization failed. Check the job log for details."))
         else:
             logger.info(f"[DEBUG] ✅ Job {job.pk} completed synchronously")
-            messages.success(request, "Binding visualization completed.")
+            messages.success(request, bilingual("Binding visualization completed."))
         
         return redirect(reverse("chemtools:tools_home"))
     
@@ -161,11 +162,11 @@ def similarity(request: HttpRequest) -> HttpResponse:
         )
         queued, failed = _enqueue(run_similarity_job, job, smiles)
         if queued:
-            messages.info(request, "Similarity search queued. Refresh shortly for results.")
+            messages.info(request, bilingual("Similarity search queued. Refresh shortly for results."))
         elif failed:
-            messages.error(request, "Similarity search failed. Review the job log for details.")
+            messages.error(request, bilingual("Similarity search failed. Review the job log for details."))
         else:
-            messages.success(request, "Similarity search completed.")
+            messages.success(request, bilingual("Similarity search completed."))
         return redirect(reverse("chemtools:tools_home"))
     return render(request, "chemtools/similarity.html", {"form": form})
 
@@ -173,6 +174,7 @@ def similarity(request: HttpRequest) -> HttpResponse:
 @login_required
 def retry_job(request: HttpRequest, pk: int) -> HttpResponse:
     job = get_object_or_404(models.ChemJob, pk=pk, user=request.user)
+    job.update_progress(0, "Queued for retry...")
     if job.kind == models.ChemJob.PARAM:
         queued, failed = _enqueue(
             run_drug_params_job,
@@ -191,11 +193,11 @@ def retry_job(request: HttpRequest, pk: int) -> HttpResponse:
         queued, failed = _enqueue(run_similarity_job, job, job.input_a)
 
     if queued:
-        messages.info(request, "Job retry queued. Refresh to monitor progress.")
+        messages.info(request, bilingual("Job retry queued. Refresh to monitor progress."))
     elif failed:
-        messages.error(request, "Job retry failed immediately. Check the log for details.")
+        messages.error(request, bilingual("Job retry failed immediately. Check the log for details."))
     else:
-        messages.success(request, "Job retry completed successfully.")
+        messages.success(request, bilingual("Job retry completed successfully."))
     return redirect(reverse("chemtools:tools_home"))
 
 
@@ -206,6 +208,7 @@ def job_status(request: HttpRequest, pk: int) -> JsonResponse:
     status_text, status_variant = job.status_label()
     data = {
         "status": status_text,
+        "status_it": italian(status_text),
         "variant": status_variant,
         "has_html": bool(job.out_html),
         "has_csv": bool(job.out_csv),
@@ -214,6 +217,7 @@ def job_status(request: HttpRequest, pk: int) -> JsonResponse:
         "thumbnail_url": job.thumbnail_url(),
         "progress_percent": job.progress_percent,
         "progress_message": job.progress_message,
+        "progress_message_it": italian(job.progress_message),
         "governance": governance_metadata(
             epistemic_label=EpistemicLabel.DERIVED,
             output_kind="chemistry_job_status",

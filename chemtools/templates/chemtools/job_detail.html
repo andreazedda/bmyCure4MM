@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load math_filters %}
+{% load math_filters account_ui %}
 
 {% block extra_head %}
 <style>
@@ -250,22 +250,22 @@ div[style*="font-family:Arial"] {
     <ol class="breadcrumb">
         <li class="breadcrumb-item"><a href="{% url 'chemtools:tools_home' %}">
             <span class="t-en">Drug Discovery Tools</span>
-            <span class="t-it">Strumenti Drug Discovery</span>
+            <span class="t-it">Strumenti per la ricerca di farmaci</span>
         </a></li>
-        <li class="breadcrumb-item active" aria-current="page">{{ job.get_kind_display }} #{{ job.pk }}</li>
+        <li class="breadcrumb-item active" aria-current="page">{{ job.get_kind_display|account_label }} #{{ job.pk }}</li>
     </ol>
 </nav>
 
 <div class="card shadow-sm mb-4">
-    <div class="card-header bg-primary text-white">
-        <div class="d-flex justify-content-between align-items-center">
-            <h1 class="h4 mb-0">
+    <div class="card-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h1 class="h4 mb-0 text-body">
                 {% if job.kind == 'PARAM' %}💊{% elif job.kind == 'BIND' %}🔬{% else %}🔍{% endif %}
-                {{ job.get_kind_display }}
-                <span class="badge bg-{{ job.status_label.1 }} ms-2">{{ job.status_label.0 }}</span>
+                {{ job.get_kind_display|account_label }}
+                <span class="badge bg-{{ job.status_label.1 }} ms-2">{{ job.status_label.0|account_label }}</span>
             </h1>
             <div class="btn-group">
-                <a href="{% url 'chemtools:job_retry' job.pk %}" class="btn btn-sm btn-light">
+                <a href="{% url 'chemtools:job_retry' job.pk %}" class="btn btn-sm btn-outline-primary">
                     🔄 <span class="t-en">Retry</span><span class="t-it">Riprova</span>
                 </a>
                 {% if job.out_csv %}
@@ -314,7 +314,7 @@ div[style*="font-family:Arial"] {
                             {{ job.progress_percent }}%
                         </div>
                     </div>
-                    <small class="text-muted">{{ job.progress_message }}</small>
+                    <small class="text-muted">{{ job.progress_message|account_label }}</small>
                 </dd>
             {% endif %}
         </dl>
@@ -325,12 +325,12 @@ div[style*="font-family:Arial"] {
     <div class="alert alert-info" role="alert">
         <div class="d-flex align-items-center">
             <div class="spinner-border text-primary me-3" role="status">
-                <span class="visually-hidden">Loading...</span>
+                <span class="visually-hidden"><span class="t-en">Loading...</span><span class="t-it">Caricamento…</span></span>
             </div>
             <div>
                 <strong>
                     <span class="t-en">Job is processing...</span>
-                    <span class="t-it">Job in elaborazione...</span>
+                    <span class="t-it">Analisi in elaborazione…</span>
                 </strong>
                 <p class="mb-0">
                     <span class="t-en">This page will auto-refresh. Results will appear below when ready.</span>
@@ -344,10 +344,10 @@ div[style*="font-family:Arial"] {
     <div class="alert alert-danger" role="alert">
         <h4 class="alert-heading">
             ❌ <span class="t-en">Job Failed</span>
-            <span class="t-it">Job Fallito</span>
+            <span class="t-it">Analisi non riuscita</span>
         </h4>
         <hr>
-        <pre class="mb-0 small">{{ job.log|default:"No log available" }}</pre>
+        <pre class="mb-0 small">{% if job.log %}{{ job.log }}{% else %}{% ui '(no log)' %}{% endif %}</pre>
     </div>
 {% else %}
     <!-- SUCCESS: Show integrated results -->
@@ -439,7 +439,7 @@ div[style*="font-family:Arial"] {
     {% if job.kind == 'PARAM' and html_content %}
         <!-- Drug Parameters: Integrated View -->
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-success text-white">
+            <div class="card-header">
                 <h2 class="h5 mb-0">
                     📊 <span class="t-en">Molecular Properties & Structure</span>
                     <span class="t-it">Proprietà Molecolari & Struttura</span>
@@ -844,7 +844,7 @@ div[style*="font-family:Arial"] {
         <!-- Structure Validation Metrics -->
         {% if pdb_metadata.validation_metrics %}
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-success text-white">
+            <div class="card-header">
                 <h2 class="h5 mb-0">
                     ✅ <span class="t-en">Structure Quality & Validation</span>
                     <span class="t-it">Qualità e Validazione Struttura</span>
@@ -929,7 +929,7 @@ div[style*="font-family:Arial"] {
         <!-- Ligand Interaction Details -->
         {% if pdb_metadata.interaction_details %}
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-info text-white">
+            <div class="card-header">
                 <h2 class="h5 mb-0">
                     🔗 <span class="t-en">Ligand Binding Site Details</span>
                     <span class="t-it">Dettagli Sito di Legame Ligando</span>
@@ -1000,7 +1000,7 @@ div[style*="font-family:Arial"] {
         <!-- ChEMBL Drug Details -->
         {% if pdb_metadata.chembl_drug_details %}
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-primary text-white">
+            <div class="card-header">
                 <h2 class="h5 mb-0">
                     💊 <span class="t-en">Comprehensive Drug Information (ChEMBL)</span>
                     <span class="t-it">Informazioni Complete sul Farmaco (ChEMBL)</span>
@@ -1061,7 +1061,7 @@ div[style*="font-family:Arial"] {
         <!-- PubMed Literature -->
         {% if pdb_metadata.pubmed_literature %}
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-secondary text-white">
+            <div class="card-header">
                 <h2 class="h5 mb-0">
                     📚 <span class="t-en">Recent Publications (PubMed)</span>
                     <span class="t-it">Pubblicazioni Recenti (PubMed)</span>
@@ -1089,7 +1089,7 @@ div[style*="font-family:Arial"] {
         <!-- Protein Interaction Network -->
         {% if pdb_metadata.protein_network %}
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-danger text-white">
+            <div class="card-header">
                 <h2 class="h5 mb-0">
                     🕸️ <span class="t-en">Protein Interaction Network</span>
                     <span class="t-it">Rete di Interazioni Proteiche</span>
@@ -1137,7 +1137,7 @@ div[style*="font-family:Arial"] {
         <!-- Similar Structures -->
         {% if pdb_metadata.similar_structures %}
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-dark text-white">
+            <div class="card-header">
                 <h2 class="h5 mb-0">
                     🔍 <span class="t-en">Similar Structures</span>
                     <span class="t-it">Strutture Simili</span>
@@ -1184,7 +1184,7 @@ div[style*="font-family:Arial"] {
         <!-- Binding Visualizer: Professional 3D View (only for BIND jobs with html_content) -->
         {% if job.kind == 'BIND' and html_content %}
         <div class="card shadow-sm mb-4">
-            <div class="card-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+            <div class="card-header">
                 <div class="d-flex justify-content-between align-items-center">
                     <h2 class="h5 mb-0">
                         🧬 <span class="t-en">3D Protein-Ligand Structure</span>
@@ -1375,7 +1375,7 @@ div[style*="font-family:Arial"] {
             organized.innerHTML = `
                 <!-- PDB Structure Information -->
                 <div class="card shadow-sm mb-4">
-                    <div class="card-header bg-info text-white">
+                    <div class="card-header">
                         <h2 class="h5 mb-0">
                             🔬 <span class="t-en">Structure Information</span>
                             <span class="t-it">Informazioni Struttura</span>
@@ -1421,7 +1421,7 @@ div[style*="font-family:Arial"] {
                 ${mutationHtml ? `
                 <!-- Drug Resistance Mutations -->
                 <div class="card shadow-sm mb-4">
-                    <div class="card-header bg-danger text-white">
+                    <div class="card-header">
                         <h2 class="h5 mb-0">
                             ⚠️ <span class="t-en">Drug Resistance Mutations</span>
                             <span class="t-it">Mutazioni di Resistenza</span>
@@ -1444,7 +1444,7 @@ div[style*="font-family:Arial"] {
                 ${therapiesHtml ? `
                 <!-- MM Therapies & Clinical Relevance -->
                 <div class="card shadow-sm mb-4">
-                    <div class="card-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+                    <div class="card-header">
                         <h2 class="h5 mb-0">
                             💊 <span class="t-en">Multiple Myeloma Therapies</span>
                             <span class="t-it">Terapie Mieloma Multiplo</span>
@@ -1461,7 +1461,7 @@ div[style*="font-family:Arial"] {
                 ${pathwaysText ? `
                 <!-- Biological Pathways -->
                 <div class="card shadow-sm mb-4">
-                    <div class="card-header bg-success text-white">
+                    <div class="card-header">
                         <h2 class="h5 mb-0">
                             🧬 <span class="t-en">Biological Pathways</span>
                             <span class="t-it">Pathway Biologiche</span>
@@ -1476,7 +1476,7 @@ div[style*="font-family:Arial"] {
                 ${citationHtml ? `
                 <!-- Primary Citation -->
                 <div class="card shadow-sm mb-4">
-                    <div class="card-header bg-secondary text-white">
+                    <div class="card-header">
                         <h2 class="h5 mb-0">
                             📚 <span class="t-en">Primary Citation</span>
                             <span class="t-it">Citazione Primaria</span>
@@ -1491,7 +1491,7 @@ div[style*="font-family:Arial"] {
                 ${literatureHtml ? `
                 <!-- Related Literature -->
                 <div class="card shadow-sm mb-4">
-                    <div class="card-header bg-dark text-white">
+                    <div class="card-header">
                         <h2 class="h5 mb-0">
                             📖 <span class="t-en">Related Publications</span>
                             <span class="t-it">Pubblicazioni Correlate</span>
@@ -1970,7 +1970,7 @@ div[style*="font-family:Arial"] {
         <!-- Similarity Search: Interactive Table with Molecule Previews -->
         <!-- job.kind == 'SIM' -->
         <div class="card shadow-sm mb-4">
-            <div class="card-header bg-success text-white">
+            <div class="card-header">
                 <h2 class="h5 mb-0">
                     🔍 <span class="t-en">Similar Compounds Found</span>
                     <span class="t-it">Composti Simili Trovati</span>

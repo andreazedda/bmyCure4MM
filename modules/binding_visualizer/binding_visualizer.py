@@ -27,7 +27,7 @@ import sys
 import datetime
 import platform
 import getpass
-import pkg_resources
+from importlib.metadata import PackageNotFoundError, version
 import hashlib
 import subprocess
 import shutil
@@ -115,6 +115,13 @@ def fetch_pdb_data(pdb_id):
         print(Fore.RED + "Error fetching PDB data. Check the log file for details." + Style.RESET_ALL)
         print(Fore.YELLOW + f"[ERROR] {error}" + Style.RESET_ALL)
         raise
+
+def dependency_version(package):
+    try:
+        return version(package)
+    except PackageNotFoundError:
+        return 'N/A'
+
 
 def file_hash(path):
     """Return SHA256 hash of a file."""
@@ -325,9 +332,7 @@ def visualize_structure(pdb_data, width, height, chain_style, residue_style, out
     host = platform.node()
     print(Fore.CYAN + f"[INFO] Collecting dependency versions..." + Style.RESET_ALL)
     deps = {
-        'py3Dmol': pkg_resources.get_distribution('py3Dmol').version if pkg_resources.working_set.by_key.get('py3dmol') else 'N/A',
-        'requests': pkg_resources.get_distribution('requests').version if pkg_resources.working_set.by_key.get('requests') else 'N/A',
-        'pyyaml': pkg_resources.get_distribution('pyyaml').version if pkg_resources.working_set.by_key.get('pyyaml') else 'N/A',
+        package: dependency_version(package) for package in ('py3Dmol', 'requests', 'pyyaml')
     }
     try:
         import subprocess

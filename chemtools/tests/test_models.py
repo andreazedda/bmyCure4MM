@@ -18,3 +18,12 @@ class ChemJobStatusLabelTests(SimpleTestCase):
     def test_status_label_default_queued(self) -> None:
         job = models.ChemJob(kind=models.ChemJob.BIND)
         self.assertEqual(job.status_label(), ("Queued", "secondary"))
+
+    def test_setup_logs_and_previous_attempts_do_not_override_the_current_run(self) -> None:
+        job = models.ChemJob(kind=models.ChemJob.BIND, log="INFO: setup finished\n---\nERROR: tool failed")
+        self.assertEqual(job.status_label(), ("Failed", "danger"))
+        job.progress_message = "Queued for retry..."
+        self.assertEqual(job.status_label(), ("Queued", "secondary"))
+        job.progress_message = "Completed!"
+        job.progress_percent = 100
+        self.assertEqual(job.status_label(), ("Completed", "success"))

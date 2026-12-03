@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load account_ui %}
 
 {% block content %}
 <!-- Main Explanation Banner -->
@@ -8,7 +9,7 @@
         <div class="flex-grow-1">
             <h1 class="h3 alert-heading mb-2">
                 <span class="t-en">Drug Discovery & Precision Medicine for Multiple Myeloma</span>
-                <span class="t-it">Drug Discovery & Medicina di Precisione per Mieloma Multiplo</span>
+                <span class="t-it">Ricerca di farmaci e medicina di precisione per il mieloma multiplo</span>
             </h1>
             <div class="t-en">
                 <p class="mb-2"><strong>Mission:</strong> Accelerate discovery of novel anti-myeloma agents through <strong>Cheminformatics</strong>, computational chemistry, structure-based design, and AI-powered protein modeling.</p>
@@ -56,19 +57,19 @@
 
 <!-- MM Treatment Algorithm 2025 -->
 <div class="card shadow-sm mb-4">
-    <div class="card-header bg-gradient" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
-        <div class="d-flex justify-content-between align-items-center">
-            <h2 class="h5 mb-0">
+    <div class="card-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0 text-body" id="algorithmTitle">
                 <span class="t-en">🏥 Multiple Myeloma Treatment Algorithm (2025)</span>
-                <span class="t-it">🏥 Algoritmo Terapeutico Mieloma Multiplo (2025)</span>
+                <span class="t-it">🏥 Algoritmo terapeutico del mieloma multiplo (2025)</span>
             </h2>
-            <button class="btn btn-sm btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#algorithmDetails">
+            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#algorithmDetails" aria-controls="algorithmDetails" aria-expanded="true">
                 <span class="t-en">View Algorithm</span>
-                <span class="t-it">Vedi Algoritmo</span>
+                <span class="t-it">Visualizza algoritmo</span>
             </button>
         </div>
     </div>
-    <div class="collapse show" id="algorithmDetails">
+    <div class="collapse show" id="algorithmDetails" aria-labelledby="algorithmTitle">
         <div class="card-body">
             <div class="row">
                 <div class="col-md-6">
@@ -473,7 +474,7 @@
     <div>
         <h2 class="h4 mb-0">
             <span class="t-en">📊 Your Analysis Jobs</span>
-            <span class="t-it">📊 I Tuoi Job di Analisi</span>
+            <span class="t-it">📊 Le tue analisi</span>
         </h2>
         <small class="text-muted">
             <span class="t-en">Track queued and completed analyses</span>
@@ -493,10 +494,10 @@
                 <li class="t-en"><strong>Outputs:</strong> Click "View HTML" for interactive results or "Download CSV" for data</li>
                 <li class="t-en"><strong>Thumbnail:</strong> Preview of molecular structure (if available)</li>
                 <li class="t-en"><strong>View log:</strong> See technical details and any error messages</li>
-                <li class="t-it"><strong>Badge Status:</strong> 🟢 Success (verde) = Job completato, 🟡 Queued (giallo) = In elaborazione, 🔴 Failed (rosso) = Errore</li>
-                <li class="t-it"><strong>Outputs:</strong> Clicca "View HTML" per risultati interattivi o "Download CSV" per dati</li>
-                <li class="t-it"><strong>Thumbnail:</strong> Anteprima struttura molecolare (se disponibile)</li>
-                <li class="t-it"><strong>View log:</strong> Vedi dettagli tecnici e messaggi errore</li>
+                <li class="t-it"><strong>Stato:</strong> 🟢 Completata, 🟡 In coda o in corso, 🔴 Non riuscita</li>
+                <li class="t-it"><strong>Risultati:</strong> Apri i risultati interattivi oppure scarica i dati in CSV</li>
+                <li class="t-it"><strong>Anteprima:</strong> Struttura molecolare, se disponibile</li>
+                <li class="t-it"><strong>Mostra il log:</strong> Dettagli tecnici ed eventuali errori</li>
             </ul>
         </div>
     </div>
@@ -523,7 +524,7 @@
                                 <span class="t-en">Type</span>
                                 <span class="t-it">Tipo</span>
                             </th>
-                            <th scope="col">Status</th>
+                            <th scope="col">{% ui 'Status' %}</th>
                             <th scope="col">
                                 <span class="t-en">Requested By</span>
                                 <span class="t-it">Richiesto Da</span>
@@ -536,7 +537,7 @@
                                 <span class="t-en">Outputs</span>
                                 <span class="t-it">Output</span>
                             </th>
-                            <th scope="col">Thumbnail</th>
+                            <th scope="col">{% ui 'Thumbnail' %}</th>
                             <th scope="col" class="text-end">
                                 <span class="t-en">Actions</span>
                                 <span class="t-it">Azioni</span>
@@ -548,12 +549,12 @@
                             {% with status=job.status_label %}
                             <tr data-job-id="{{ job.pk }}" data-job-status="{{ status.0 }}"{% if status.0 == "Queued" %} hx-get="{% url 'chemtools:job_status' job.pk %}" hx-trigger="load, every 5s" hx-target="this" hx-swap="none"{% endif %}>
                                 <td>{{ job.created|date:"Y-m-d H:i" }}</td>
-                                <td>{{ job.get_kind_display }}</td>
+                                <td>{{ job.get_kind_display|account_label }}</td>
                                 <td data-cell="status">
                                     {% if status.0 == "Queued" %}
                                         <div class="mb-1">
                                             <span class="badge bg-{{ status.1 }}">
-                                                {{ status.0 }}
+                                                {{ status.0|account_label }}
                                                 <span class="spinner-border spinner-border-sm ms-1" role="status" aria-hidden="true"></span>
                                             </span>
                                         </div>
@@ -567,9 +568,9 @@
                                                  data-progress="{{ job.progress_percent }}">
                                             </div>
                                         </div>
-                                        <small class="text-muted" data-progress-message>{{ job.progress_message|default:"Processing..." }}</small>
+                                        <small class="text-muted" data-progress-message>{{ job.progress_message|default:"Processing..."|account_label }}</small>
                                     {% else %}
-                                        <span class="badge bg-{{ status.1 }}">{{ status.0 }}</span>
+                                        <span class="badge bg-{{ status.1 }}">{{ status.0|account_label }}</span>
                                     {% endif %}
                                 </td>
                                 <td>{% if job.user %}{{ job.user.username }}{% else %}–{% endif %}</td>
@@ -594,15 +595,15 @@
                                     {% if job.thumbnail_url %}
                                         <img src="{{ job.thumbnail_url }}" alt="thumbnail" class="img-thumbnail img-fluid" style="max-width: 96px;">
                                     {% else %}
-                                        <span class="text-muted small">No preview</span>
+                                        <span class="text-muted small">{% ui 'No preview' %}</span>
                                     {% endif %}
                                 </td>
                                 <td class="text-end">
                                     <div class="btn-group btn-group-sm" role="group">
                                         <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#logModal{{ job.pk }}">
-                                            View log
+                                            {% ui 'View log' %}
                                         </button>
-                                        <a class="btn btn-outline-primary" href="{% url 'chemtools:job_retry' job.pk %}">Retry</a>
+                                        <a class="btn btn-outline-primary" href="{% url 'chemtools:job_retry' job.pk %}">{% ui 'Retry' %}</a>
                                     </div>
                                 </td>
                             </tr>
@@ -618,14 +619,14 @@
             <div class="modal-dialog modal-lg modal-dialog-scrollable">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="logModalLabel{{ job.pk }}">Job Log – {{ job.get_kind_display }}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <h5 class="modal-title" id="logModalLabel{{ job.pk }}">{% ui 'Job log' %} – {{ job.get_kind_display|account_label }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" data-label-en="Close" data-label-it="Chiudi"></button>
                     </div>
                     <div class="modal-body">
-                        <pre class="small mb-0">{{ job.log|default:"(no log)" }}</pre>
+                        <pre class="small mb-0">{% if job.log %}{{ job.log }}{% else %}{% ui '(no log)' %}{% endif %}</pre>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% ui 'Close' %}</button>
                     </div>
                 </div>
             </div>
@@ -674,6 +675,7 @@
     box-shadow: 0 8px 16px rgba(0,0,0,0.2) !important;
 }
 </style>
+{% endblock %}
 
 {% block extra_js %}
 {{ block.super }}
@@ -686,18 +688,31 @@
         return `<a href="/chemtools/job/${jobId}/" class="btn btn-primary btn-sm"><span class="t-en">📊 View Results</span><span class="t-it">📊 Vedi Risultati</span></a>`;
     };
 
+    const renderLabel = (el, english, italian) => {
+        const en = document.createElement('span');
+        en.className = 't-en';
+        en.textContent = english;
+        const it = document.createElement('span');
+        it.className = 't-it';
+        it.textContent = italian;
+        el.prepend(en, it);
+    };
+
     document.body.addEventListener('htmx:afterRequest', (event) => {
         const detail = event.detail;
-        if (!detail || detail.mmMatchedPath !== 'chemtools') {
+        if (!detail?.xhr || !detail.successful) {
             return;
         }
-        const targetEl = detail.target || event.target;
+        const targetEl = detail.elt || event.target;
         const row = targetEl ? targetEl.closest('tr[data-job-id]') : null;
-        if (!row) {
+        const statusUrl = row?.getAttribute('hx-get');
+        if (!statusUrl || new URL(detail.xhr.responseURL).pathname !== new URL(statusUrl, location.href).pathname) {
             return;
         }
-        const data = detail.mmParsedJson;
-        if (!data) {
+        let data;
+        try {
+            data = JSON.parse(detail.xhr.responseText);
+        } catch {
             return;
         }
         
@@ -705,12 +720,10 @@
         const statusCell = row.querySelector('[data-cell="status"]');
         if (statusCell) {
             if (data.status === 'Queued') {
-                const progressPercent = data.progress_percent || 0;
-                const progressMessage = data.progress_message || 'Processing...';
+                const progressPercent = Math.min(100, Math.max(0, Number(data.progress_percent) || 0));
                 statusCell.innerHTML = `
                     <div class="mb-1">
-                        <span class="badge bg-${data.variant}">
-                            ${data.status}
+                        <span class="badge bg-secondary" data-status-label>
                             <span class="spinner-border spinner-border-sm ms-1" role="status" aria-hidden="true"></span>
                         </span>
                     </div>
@@ -724,11 +737,14 @@
                              data-progress="${progressPercent}">
                         </div>
                     </div>
-                    <small class="text-muted" data-progress-message>${progressMessage}</small>
+                    <small class="text-muted" data-progress-message></small>
                 `;
+                renderLabel(statusCell.querySelector('[data-progress-message]'), data.progress_message || 'Processing...', data.progress_message_it || 'Analisi in corso…');
             } else {
-                statusCell.innerHTML = `<span class="badge bg-${data.variant}">${data.status}</span>`;
+                const variant = data.status === 'Completed' ? 'success' : 'danger';
+                statusCell.innerHTML = `<span class="badge bg-${variant}" data-status-label></span>`;
             }
+            renderLabel(statusCell.querySelector('[data-status-label]'), data.status, data.status_it || data.status);
         }
         
         const outputsCell = row.querySelector('[data-cell="outputs"]');
@@ -738,9 +754,16 @@
         }
         const thumbCell = row.querySelector('[data-cell="thumbnail"]');
         if (thumbCell) {
-            thumbCell.innerHTML = data.thumbnail_url
-                ? `<img src="${data.thumbnail_url}" alt="thumbnail" class="img-thumbnail" style="max-width: 96px;">`
-                : '<span class="text-muted small">No preview</span>';
+            if (data.thumbnail_url) {
+                const preview = document.createElement('img');
+                preview.src = data.thumbnail_url;
+                preview.alt = '';
+                preview.className = 'img-thumbnail img-fluid';
+                preview.style.maxWidth = '96px';
+                thumbCell.replaceChildren(preview);
+            } else {
+                thumbCell.innerHTML = '<span class="text-muted small">{% ui "No preview" %}</span>';
+            }
         }
         row.dataset.jobStatus = data.status;
         if (data.status !== 'Queued') {
@@ -749,5 +772,4 @@
     });
 })();
 </script>
-{% endblock %}
 {% endblock %}
