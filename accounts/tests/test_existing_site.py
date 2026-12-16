@@ -1,6 +1,8 @@
 import base64
 import uuid
 
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from django.test import Client, TestCase, override_settings
 
 from accounts import services
@@ -21,6 +23,22 @@ class ExistingSiteTests(LifecycleMixin, TestCase):
         self.assertContains(self.client.get("/sim/getting-started/"), "Explore the learning scenarios")
         self.assertContains(self.client.get("/sim/"), "Suggestions / tickets")
         self.assertFalse(self.alice.user.is_staff or self.alice.user.is_superuser)
+
+    def test_approved_brand_assets_on_public_and_authenticated_pages(self):
+        symbol = "img/bmycure4mm-brand-symbol.png"
+        full_logo = "img/bmycure4mm-brand-full.png"
+        favicon = "img/bmycure4mm-favicon.ico"
+        for asset in (symbol, full_logo, favicon):
+            self.assertTrue(finders.find(asset), asset)
+        public = self.client.get("/docs/")
+        for asset in (symbol, full_logo, favicon):
+            self.assertContains(public, static(asset))
+        self.assertContains(public, "E1 Research Prototype")
+        self.sign_in(self.alice)
+        guide = self.client.get("/sim/getting-started/")
+        for asset in (symbol, favicon):
+            self.assertContains(guide, static(asset))
+        self.assertContains(guide, "E1 Research Prototype")
 
     def test_registration_does_not_grant_clinical_api_or_basic_auth_access(self):
         self.sign_in(self.alice)
